@@ -59,7 +59,7 @@ function App() {
     'numeric-statistics': analysis.numericProfiles.length > 0,
     'data-quality': hasData,
     'category-breakdown': analysis.categoryProfiles.length > 0,
-    visualizations: true,
+    visualizations: hasData,
     'dataset-preview': hasData,
   }
 
@@ -181,7 +181,7 @@ function App() {
       case 'category-breakdown':
         return <CategoryBreakdownPage model={model} />
       case 'visualizations':
-        return <VisualizationsPage />
+        return <VisualizationsPage model={model} />
       case 'dataset-preview':
         return <DatasetPreviewPage model={model} />
     }

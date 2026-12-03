@@ -3,6 +3,7 @@ import { CompletenessRing } from '../components/CompletenessRing'
 import { StaggerGroup, StaggerItem } from '../components/Reveal'
 import type { DashboardModel } from '../analysis'
 import { PAGES, type PageId } from '../navigation'
+import { countCharts } from '../profiling'
 
 type OverviewPageProps = {
   model: DashboardModel
@@ -19,6 +20,7 @@ export function OverviewPage({
 }: OverviewPageProps) {
   const { data, fileName, columns, summary } = model
   const hasData = data.length > 0
+  const chartCount = countCharts(model.profiles)
 
   // Every page except Overview and Upload gets a quick-link card
   const quickLinks = PAGES.filter(
@@ -52,7 +54,9 @@ export function OverviewPage({
 
           <StaggerItem className="overview-card">
             <span>Charts generated</span>
-            <strong>--</strong>
+            <strong>
+              {chartCount > 0 ? <AnimatedNumber value={chartCount} /> : '--'}
+            </strong>
           </StaggerItem>
         </StaggerGroup>
       </section>

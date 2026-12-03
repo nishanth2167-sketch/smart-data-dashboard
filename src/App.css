@@ -1141,3 +1141,278 @@ html {
     font-size: 25px;
   }
 }
+
+/* =====================================================
+   STAGE 4.6 – CHARTS
+   ===================================================== */
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.chart-card {
+  min-width: 0;
+  background: white;
+  border: 1px solid #e5e9f0;
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transition: box-shadow 0.2s ease;
+}
+
+.chart-card:hover {
+  box-shadow: 0 10px 24px rgba(85, 116, 232, 0.12);
+}
+
+.chart-card.wide {
+  grid-column: 1 / -1;
+}
+
+.chart-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.chart-card-header h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.chart-card-header p {
+  color: #788296;
+  font-size: 14px;
+}
+
+.chart-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.chart-body {
+  width: 100%;
+}
+
+/* Pill tabs with a sliding highlight */
+.pill-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #f1f4fa;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.pill {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b768b;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.pill:hover:not(.active) {
+  color: #172033;
+}
+
+.pill.active {
+  color: #3d5bd9;
+}
+
+.pill:focus-visible {
+  outline: 2px solid #5574e8;
+  outline-offset: 2px;
+}
+
+.pill-bg {
+  position: absolute;
+  inset: 0;
+  background: white;
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(23, 32, 51, 0.12);
+}
+
+.pill-label {
+  position: relative;
+  z-index: 1;
+}
+
+/* Dropdowns for "Measure" and "Group by" */
+.select-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #788296;
+}
+
+.select-field select {
+  font: inherit;
+  font-size: 14px;
+  color: #172033;
+  padding: 8px 12px;
+  border: 1px solid #d9e0ee;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+}
+
+.select-field select:focus-visible {
+  outline: 2px solid #5574e8;
+  outline-offset: 2px;
+}
+
+/* Donut chart */
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.donut-chart {
+  position: relative;
+  flex: none;
+  width: 230px;
+  height: 230px;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.donut-center strong {
+  font-size: 26px;
+}
+
+.donut-center span {
+  font-size: 12px;
+  color: #788296;
+}
+
+.legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.legend-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend-count {
+  margin-left: auto;
+  padding-left: 12px;
+  color: #788296;
+}
+
+/* Insight line under each chart */
+.chart-insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #f5f7ff;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  color: #3b4a6b;
+}
+
+.insight-tag {
+  flex: none;
+  margin-top: 1px;
+  background: #5574e8;
+  color: white !important;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+/* Hover popup */
+.chart-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #172033;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(23, 32, 51, 0.25);
+}
+
+.chart-tooltip span {
+  color: #c9d3ea;
+}
+
+.chart-empty {
+  margin-top: 16px;
+  color: #788296;
+}
+
+.recharts-wrapper,
+.recharts-surface {
+  outline: none;
+}
+
+@media (max-width: 900px) {
+  .chart-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chart-card.wide {
+    grid-column: auto;
+  }
+
+  .chart-controls {
+    align-items: flex-start;
+  }
+}

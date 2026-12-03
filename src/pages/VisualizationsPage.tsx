@@ -1,17 +1,16 @@
+import { ChartsSection } from '../components/ChartsSection'
 import { PageHeader } from '../components/PageHeader'
+import type { DashboardModel } from '../analysis'
 
-export function VisualizationsPage() {
+export function VisualizationsPage({ model }: { model: DashboardModel }) {
   return (
     <>
       <PageHeader
         title="Visualizations"
-        subtitle="Charts built automatically from your data."
+        subtitle="Interactive charts built automatically from your data. Hover for details."
       />
 
-      <section className="charts-placeholder">
-        <h3>Charts are coming soon</h3>
-        <p>Charts will appear here in a later stage.</p>
-      </section>
+      <ChartsSection data={model.data} profiles={model.profiles} />
     </>
   )
 }
