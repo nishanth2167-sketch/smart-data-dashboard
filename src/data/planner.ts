@@ -88,6 +88,16 @@ export type DashboardPlan = {
   kpis: Kpi[]
   sections: Section[]
   notes: string[] // dataset-wide remarks, e.g. calculated columns
+  timeline?: string // the date column trends use (and the date filter acts on)
+}
+
+// What the filter bar has picked. Empty fields mean "no filter".
+export type RowFilter = {
+  date?: string // date column to filter on
+  from?: string // ISO day, inclusive
+  to?: string // ISO day, inclusive
+  dim?: string // category column for the chips
+  keep?: string[] // chip values to keep
 }
 
 // ---------- Tuning ----------
@@ -1125,7 +1135,27 @@ export function planDashboard(dataset: CleanedDataset): DashboardPlan {
       .map((name) => ({ name, charts: kept.filter((c) => c.section === name) }))
       .filter((s) => s.charts.length > 0),
     notes: a.notes,
+    timeline: a.date,
   }
+}
+
+// Keeps the rows that pass the filter bar. With no filter it returns the same array, so the
+// charts' cached columns are reused.
+export function filterRows(rows: Row[], f: RowFilter): Row[] {
+  const byDate = !!f.date && !!(f.from || f.to)
+  const keep = f.dim && f.keep?.length ? new Set(f.keep) : null
+  if (!byDate && !keep) return rows
+  return rows.filter((row) => {
+    if (byDate) {
+      const d = isoDay(row[f.date!])
+      if (d === null || (f.from && d < f.from) || (f.to && d > f.to)) return false
+    }
+    if (keep) {
+      const k = categoryKey(row[f.dim!])
+      if (k === null || !keep.has(k)) return false
+    }
+    return true
+  })
 }
 
 // Rebuilds one chart for a filtered set of rows (date range, category chips). Returns null

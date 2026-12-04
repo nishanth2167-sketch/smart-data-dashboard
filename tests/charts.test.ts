@@ -1,0 +1,74 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import * as echarts from 'echarts/core'
+import {
+  BarChart, CandlestickChart, GaugeChart, HeatmapChart, LineChart, PieChart, RadarChart, ScatterChart,
+} from 'echarts/charts'
+import {
+  DataZoomComponent, GridComponent, LegendComponent, RadarComponent, TooltipComponent, VisualMapComponent,
+} from 'echarts/components'
+import { SVGRenderer } from 'echarts/renderers'
+import { optionFor } from '../src/components/chartOptions'
+import { cleanTable, type Cell } from '../src/data/cleaning'
+import { filterRows, planDashboard, type ChartSpec } from '../src/data/planner'
+import { tableFromText } from '../src/data/reader'
+
+echarts.use([
+  LineChart, BarChart, PieChart, ScatterChart, HeatmapChart, RadarChart, CandlestickChart, GaugeChart,
+  TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, RadarComponent, VisualMapComponent,
+  SVGRenderer,
+])
+
+const fromRows = (header: string[], rows: Cell[][]) => cleanTable({ matrix: [header, ...rows] }, 'gen.csv')
+const messy = cleanTable(tableFromText(readFileSync('demo-datasets/messy_sales.csv', 'utf8')), 'messy.csv')
+
+// Two years of a small P&L: covers every chart kind between the datasets.
+const pnl = fromRows(
+  ['Date', 'Department', 'Revenue', 'Cost', 'Tax', 'Profit', 'Budget', 'Price', 'Qty'],
+  Array.from({ length: 300 }, (_, i) => {
+    const revenue = 1000 + ((i * 37) % 23) * 100
+    const cost = 400 + ((i * 11) % 17) * 30
+    const tax = Math.round(revenue * 0.1)
+    const day = new Date(Date.UTC(2023, 0, 1) + i * 2.4 * 86_400_000).toISOString().slice(0, 10)
+    return [day, ['Sales', 'HR', 'IT', 'Ops'][i % 4], revenue, cost, tax, revenue - cost - tax, 1500, 50 + ((i * 7) % 13), 1 + (i % 6)]
+  })
+)
+
+const charts = [messy, pnl].flatMap((d) => planDashboard(d).sections.flatMap((s) => s.charts))
+
+describe('chart options', () => {
+  it('covers most chart kinds across the sample data', () => {
+    const kinds = new Set(charts.map((c) => c.kind))
+    expect(kinds.size).toBeGreaterThanOrEqual(10)
+  })
+
+  it.each(charts.map((c) => [c.id, c] as [string, ChartSpec]))('%s renders in ECharts', (_, spec) => {
+    const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 300 })
+    chart.setOption(optionFor(spec))
+    expect(chart.renderToSVGString().length).toBeGreaterThan(500)
+    chart.dispose()
+  })
+
+  it('floats waterfall steps on an invisible base', () => {
+    const spec = charts.find((c) => c.kind === 'waterfall')!
+    const series = (optionFor(spec).series as { data: (number | { value: number })[] }[])
+    const [revenue, cost] = spec.series[0].values as number[]
+    expect(series[0].data[1]).toBe(revenue + cost) // cost is negative: its bar starts where revenue ends minus cost
+    expect((series[1].data[1] as { value: number }).value).toBe(-cost)
+  })
+})
+
+describe('filterRows', () => {
+  const rows = messy.rows
+  it('returns the same array when nothing is picked', () => {
+    expect(filterRows(rows, {})).toBe(rows)
+  })
+  it('keeps a date range and chosen categories', () => {
+    const out = filterRows(rows, { date: 'Order Date', from: '2024-03-01', to: '2024-03-31', dim: 'Region', keep: ['North'] })
+    expect(out.length).toBeGreaterThan(0)
+    for (const r of out) {
+      expect(String(r['Order Date']).slice(0, 7)).toBe('2024-03')
+      expect(r['Region']).toBe('North')
+    }
+  })
+})

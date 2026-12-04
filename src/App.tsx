@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import Papa from 'papaparse'
-import * as XLSX from 'xlsx'
 import './App.css'
 import { EmptyState } from './components/EmptyState'
 import { Sidebar } from './components/Sidebar'
 import { analyseDataset, type DashboardModel } from './analysis'
+import { cleanTable, type CleanedDataset } from './data/cleaning'
+import { planDashboard } from './data/planner'
+import { readFile } from './data/reader'
 import { PAGES, type PageId } from './navigation'
 import { CategoryBreakdownPage } from './pages/CategoryBreakdownPage'
 import { ColumnAnalysisPage } from './pages/ColumnAnalysisPage'
@@ -16,7 +17,6 @@ import { NumericStatisticsPage } from './pages/NumericStatisticsPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { UploadPage } from './pages/UploadPage'
 import { VisualizationsPage } from './pages/VisualizationsPage'
-import type { DataRow } from './profiling'
 
 // A smooth "ease-out" curve used when a new page appears
 const pageEase = [0.22, 1, 0.36, 1] as const
@@ -34,7 +34,7 @@ function App() {
   // ---- The uploaded dataset lives HERE, above the pages, so it is never
   // ---- reset when you switch pages.
   const [fileName, setFileName] = useState('')
-  const [data, setData] = useState<DataRow[]>([])
+  const [dataset, setDataset] = useState<CleanedDataset | null>(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
@@ -45,7 +45,10 @@ function App() {
 
   // Column detection + profiling. Only re-runs when the data changes
   // (not every time you click a tab), so big files stay smooth.
+  const data = useMemo(() => dataset?.rows ?? [], [dataset])
   const analysis = useMemo(() => analyseDataset(data), [data])
+  // Which charts to draw: worked out once per file.
+  const plan = useMemo(() => (dataset ? planDashboard(dataset) : null), [dataset])
   const model: DashboardModel = { data, fileName, ...analysis }
 
   const hasData = data.length > 0
@@ -69,59 +72,18 @@ function App() {
     scrollToTop()
   }
 
-  // STEP 4: Read a CSV / Excel file
+  // Read the file (CSV, TSV, TXT or Excel), then clean it: find the header, drop junk rows,
+  // fix numbers and dates.
   const processFile = async (file: File) => {
     setFileName(file.name)
-    setData([])
+    setDataset(null)
     setError('')
     setIsLoading(true)
-
     try {
-      const lowerName = file.name.toLowerCase()
-
-      if (lowerName.endsWith('.csv')) {
-        Papa.parse<DataRow>(file, {
-          header: true,
-          skipEmptyLines: true,
-          dynamicTyping: true,
-
-          complete: (results) => {
-            if (results.errors.length > 0) {
-              setError('Some rows could not be read correctly.')
-            }
-
-            setData(results.data)
-            setIsLoading(false)
-          },
-
-          error: (err) => {
-            setError(err.message)
-            setIsLoading(false)
-          },
-        })
-      } else if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
-        const buffer = await file.arrayBuffer()
-        const workbook = XLSX.read(buffer)
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]]
-
-        if (!firstSheet) {
-          setError('The Excel file does not contain a worksheet.')
-          setIsLoading(false)
-          return
-        }
-
-        const rows = XLSX.utils.sheet_to_json<DataRow>(firstSheet, {
-          defval: '',
-        })
-
-        setData(rows)
-        setIsLoading(false)
-      } else {
-        setError('Please upload a CSV or Excel file.')
-        setIsLoading(false)
-      }
-    } catch {
-      setError('Unable to read this file. Please try another file.')
+      setDataset(cleanTable(await readFile(file), file.name))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to read this file. Please try another file.')
+    } finally {
       setIsLoading(false)
     }
   }
@@ -181,7 +143,7 @@ function App() {
       case 'category-breakdown':
         return <CategoryBreakdownPage model={model} />
       case 'visualizations':
-        return <VisualizationsPage model={model} />
+        return dataset && plan ? <VisualizationsPage dataset={dataset} plan={plan} /> : null
       case 'dataset-preview':
         return <DatasetPreviewPage model={model} />
     }
