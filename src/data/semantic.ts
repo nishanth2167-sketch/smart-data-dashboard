@@ -59,7 +59,7 @@ const LOCATION_WORDS = ['country', 'state', 'city', 'region', 'district', 'locat
 export const SUM_WORDS = [
   'revenue', 'sales', 'amount', 'profit', 'cost', 'expense', 'expenses',
   'quantity', 'qty', 'units', 'sold', 'orders', 'spend', 'income', 'total',
-  'visits', 'clicks', 'views', 'count', 'items', 'turnover', 'earnings',
+  'visits', 'clicks', 'views', 'count', 'items', 'turnover', 'earnings', 'tax', 'taxes',
 ]
 
 export function nameHas(name: string, words: string[]): boolean {
