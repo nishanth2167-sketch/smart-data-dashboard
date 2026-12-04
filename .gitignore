@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Graphify knowledge-graph output
+graphify-out/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
