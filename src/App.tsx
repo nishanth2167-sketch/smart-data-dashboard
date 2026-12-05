@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import './App.css'
 import { EmptyState } from './components/EmptyState'
 import { Sidebar } from './components/Sidebar'
+import { DropOverlay, UploadButton, WelcomeScreen } from './components/Upload'
 import { analyseDataset, type DashboardModel } from './analysis'
 import { cleanTable, type CleanedDataset } from './data/cleaning'
 import { planDashboard } from './data/planner'
@@ -15,7 +16,6 @@ import { DatasetPreviewPage } from './pages/DatasetPreviewPage'
 import { DatasetSummaryPage } from './pages/DatasetSummaryPage'
 import { NumericStatisticsPage } from './pages/NumericStatisticsPage'
 import { OverviewPage } from './pages/OverviewPage'
-import { UploadPage } from './pages/UploadPage'
 import { VisualizationsPage } from './pages/VisualizationsPage'
 
 // A smooth "ease-out" curve used when a new page appears
@@ -37,6 +37,8 @@ function App() {
   const [dataset, setDataset] = useState<CleanedDataset | null>(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [uploadCount, setUploadCount] = useState(0) // makes pages start fresh for a new file
+  const busy = useRef(false)
 
   // ---- Navigation state
   const [activePage, setActivePage] = useState<PageId>('overview')
@@ -56,7 +58,6 @@ function App() {
   // Which pages can be opened right now
   const availability: Record<PageId, boolean> = {
     overview: true,
-    upload: true,
     'column-analysis': hasData,
     'dataset-summary': hasData,
     'numeric-statistics': analysis.numericProfiles.length > 0,
@@ -72,21 +73,28 @@ function App() {
     scrollToTop()
   }
 
-  // Read the file (CSV, TSV, TXT or Excel), then clean it: find the header, drop junk rows,
-  // fix numbers and dates.
-  const processFile = async (file: File) => {
-    setFileName(file.name)
-    setDataset(null)
+  // The one way in for a file, from the button or a drop: read it (CSV, TSV, TXT or Excel),
+  // then clean it (find the header, drop junk rows, fix numbers and dates).
+  // If it fails, the dataset already on screen is kept.
+  const processFile = useCallback(async (file: File) => {
+    if (busy.current) return // one file at a time
+    busy.current = true
     setError('')
     setIsLoading(true)
     try {
-      setDataset(cleanTable(await readFile(file), file.name))
+      const table = await readFile(file)
+      await new Promise((resolve) => setTimeout(resolve, 30)) // let the spinner appear first
+      setDataset(cleanTable(table, file.name))
+      setFileName(file.name)
+      setUploadCount((n) => n + 1)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to read this file. Please try another file.')
+      const reason = err instanceof Error ? err.message : 'Please try another file.'
+      setError(`Could not load ${file.name}. ${reason}`)
     } finally {
+      busy.current = false
       setIsLoading(false)
     }
-  }
+  }, [])
 
   // Message shown if someone lands on a page that has nothing to show
   const lockedMessage = (page: PageId): string => {
@@ -104,8 +112,8 @@ function App() {
         <EmptyState
           title={`${label} is not ready yet`}
           message={lockedMessage(activePage)}
-          actionLabel="Go to Upload"
-          onAction={() => navigateTo('upload')}
+          actionLabel="Go to Overview"
+          onAction={() => navigateTo('overview')}
         />
       )
     }
@@ -115,20 +123,7 @@ function App() {
         return (
           <OverviewPage
             model={model}
-            isLoading={isLoading}
             availability={availability}
-            onNavigate={navigateTo}
-          />
-        )
-      case 'upload':
-        return (
-          <UploadPage
-            fileName={fileName}
-            rowCount={data.length}
-            columnCount={analysis.columns.length}
-            isLoading={isLoading}
-            error={error}
-            onFile={(file) => void processFile(file)}
             onNavigate={navigateTo}
           />
         )
@@ -161,7 +156,10 @@ function App() {
           transition={{ duration: 0.5, ease: 'easeOut' }}
         >
           <h2>Data<span>Flow</span></h2>
-          <p>Smart Data Dashboard</p>
+          <div className="topbar-actions">
+            <p>Smart Data Dashboard</p>
+            <UploadButton onFile={processFile} isLoading={isLoading} />
+          </div>
         </motion.header>
 
         <div
@@ -191,11 +189,18 @@ function App() {
           />
 
           <main className="dashboard">
+            {error && (
+              <div className="error-message upload-error" role="alert">
+                <span>{error}</span>
+                <button type="button" aria-label="Dismiss" onClick={() => setError('')}>×</button>
+              </div>
+            )}
+
             {/* mode="wait": the old page fades out first, then the new one
                 fades in and rises slightly. */}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={activePage}
+                key={`${activePage}-${uploadCount}`}
                 className="page"
                 initial={{ opacity: 0, y: 14 }}
                 animate={{
@@ -209,11 +214,13 @@ function App() {
                   transition: { duration: 0.18, ease: 'easeIn' },
                 }}
               >
-                {renderPage()}
+                {hasData ? renderPage() : <WelcomeScreen onFile={processFile} isLoading={isLoading} />}
               </motion.div>
             </AnimatePresence>
           </main>
         </div>
+
+        <DropOverlay onFile={processFile} />
       </div>
     </MotionConfig>
   )

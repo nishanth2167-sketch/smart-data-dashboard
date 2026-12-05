@@ -7,14 +7,12 @@ import { countCharts } from '../profiling'
 
 type OverviewPageProps = {
   model: DashboardModel
-  isLoading: boolean
   availability: Record<PageId, boolean>
   onNavigate: (page: PageId) => void
 }
 
 export function OverviewPage({
   model,
-  isLoading,
   availability,
   onNavigate,
 }: OverviewPageProps) {
@@ -22,18 +20,11 @@ export function OverviewPage({
   const hasData = data.length > 0
   const chartCount = countCharts(model.profiles)
 
-  // Every page except Overview and Upload gets a quick-link card
-  const quickLinks = PAGES.filter(
-    (page) => page.id !== 'overview' && page.id !== 'upload'
-  )
+  // Every page except Overview gets a quick-link card
+  const quickLinks = PAGES.filter((page) => page.id !== 'overview')
 
   return (
     <>
-      <section className="welcome">
-        <h1>Turn your data into insights.</h1>
-        <p>Upload a dataset and let your data tell its story.</p>
-      </section>
-
       <section className="overview">
         <h2>Dashboard overview</h2>
 
@@ -115,42 +106,6 @@ export function OverviewPage({
         </section>
       )}
 
-      {!hasData && !isLoading && (
-        <section className="empty-state">
-          <h2>How DataFlow works</h2>
-          <p className="section-subtitle">
-            Three steps from a raw file to a clear picture.
-          </p>
-
-          <StaggerGroup className="steps-grid">
-            <StaggerItem className="step-card">
-              <span className="step-number">1</span>
-              <h3>Upload</h3>
-              <p>Drop in a CSV or Excel file. It is read in your browser.</p>
-            </StaggerItem>
-
-            <StaggerItem className="step-card">
-              <span className="step-number">2</span>
-              <h3>Understand</h3>
-              <p>DataFlow detects column types and checks data quality.</p>
-            </StaggerItem>
-
-            <StaggerItem className="step-card">
-              <span className="step-number">3</span>
-              <h3>Explore</h3>
-              <p>See statistics and interactive charts straight away.</p>
-            </StaggerItem>
-          </StaggerGroup>
-
-          <button
-            type="button"
-            className="btn-primary cta"
-            onClick={() => onNavigate('upload')}
-          >
-            Upload a dataset →
-          </button>
-        </section>
-      )}
     </>
   )
 }

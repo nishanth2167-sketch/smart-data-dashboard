@@ -1,6 +1,5 @@
 export type PageId =
   | 'overview'
-  | 'upload'
   | 'column-analysis'
   | 'dataset-summary'
   | 'numeric-statistics'
@@ -16,10 +15,9 @@ export type PageInfo = {
   description: string
 }
 
-// The nine pages, in sidebar order.
+// The eight pages, in sidebar order.
 export const PAGES: PageInfo[] = [
   { id: 'overview', label: 'Overview', icon: '⌂', description: 'Welcome and key metrics' },
-  { id: 'upload', label: 'Upload dataset', icon: '↑', description: 'Add a CSV or Excel file' },
   { id: 'column-analysis', label: 'Column analysis', icon: '▦', description: 'Type and meaning of each column' },
   { id: 'dataset-summary', label: 'Dataset summary', icon: '◉', description: 'Size, completeness and a quick health check' },
   { id: 'numeric-statistics', label: 'Numeric statistics', icon: '∑', description: 'Average, range and totals' },

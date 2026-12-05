@@ -49,22 +49,10 @@ body {
   padding: 0 24px;
 }
 
-.welcome {
-  margin-bottom: 35px;
-}
-
-.welcome h1 {
-  font-size: 32px;
-  margin-bottom: 10px;
-}
-
-.welcome p,
-.upload-section p,
 .charts-placeholder p {
   color: #788296;
 }
 
-.upload-section,
 .charts-placeholder {
   background: white;
   padding: 28px;
@@ -73,52 +61,87 @@ body {
   margin-bottom: 30px;
 }
 
-/* ---------- Upload box ---------- */
-.upload-box {
-  margin-top: 22px;
-  min-height: 160px;
-  border: 2px dashed #b9c6e8;
-  border-radius: 10px;
+/* ---------- Upload: top bar, welcome screen, drag-and-drop ---------- */
+.topbar-actions {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
   align-items: center;
-  cursor: pointer;
-  color: #5574e8;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  gap: 18px;
 }
 
-.upload-box:hover {
-  border-color: #5574e8;
-  background: #f8faff;
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
-.upload-box.dragging {
-  border-style: solid;
-  border-color: #5574e8;
-  background: #eef2ff;
-}
-
-.upload-box input {
-  display: none;
-}
-
-.upload-content {
+.welcome-screen {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 20px;
+  gap: 16px;
   text-align: center;
+  background: white;
+  border: 1px solid #e5e9f0;
+  border-radius: 12px;
+  padding: 64px 24px;
 }
 
-.upload-icon {
+.welcome-screen h1 {
   font-size: 30px;
+  margin: 0;
 }
 
-.upload-box span:last-of-type {
-  color: #8993a5;
-  font-size: 13px;
+.welcome-screen p {
+  color: #788296;
+}
+
+.welcome-screen .welcome-hint {
+  font-size: 14px;
+}
+
+.welcome-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.upload-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.upload-error button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  padding: 24px;
+  background: rgba(238, 242, 255, 0.92);
+}
+
+.drop-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 2px dashed #5574e8;
+  border-radius: 16px;
+  color: #5574e8;
+  font-size: 24px;
+  pointer-events: none;
 }
 
 .spinner {
@@ -134,81 +157,6 @@ body {
   to {
     transform: rotate(360deg);
   }
-}
-
-.file-name {
-  margin-top: 15px;
-  color: #27845b !important;
-}
-
-.success-chip {
-  margin-top: 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: #e8f7f0;
-  color: #1f7a52;
-  border: 1px solid #bfe8d4;
-  padding: 10px 16px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.success-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #27a068;
-  color: white;
-  font-size: 12px;
-}
-
-/* ---------- Empty state ("How DataFlow works") ---------- */
-.empty-state {
-  margin-bottom: 30px;
-}
-
-.steps-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
-  margin-top: 18px;
-}
-
-.step-card {
-  background: white;
-  border: 1px solid #e5e9f0;
-  border-radius: 12px;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.step-card h3 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.step-card p {
-  color: #788296;
-  font-size: 15px;
-}
-
-.step-number {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  color: white;
-  background: linear-gradient(135deg, #5574e8, #8b5cf6);
 }
 
 /* ---------- Overview cards ---------- */
@@ -248,8 +196,7 @@ body {
 }
 
 @media (max-width: 650px) {
-  .overview-grid,
-  .steps-grid {
+  .overview-grid {
     grid-template-columns: 1fr;
   }
 
@@ -259,10 +206,6 @@ body {
 
   .topbar p {
     display: none;
-  }
-
-  .welcome h1 {
-    font-size: 25px;
   }
 }
 
@@ -586,7 +529,6 @@ body {
   }
 }
 
-
 /* =====================================================
    STEP 1 – INTERACTIVE DASHBOARD NAVIGATION
    ===================================================== */
@@ -875,7 +817,6 @@ html {
   }
 }
 
-
 /* =====================================================
    MULTI-PAGE NAVIGATION
    ===================================================== */
@@ -925,46 +866,6 @@ html {
 .btn-primary:focus-visible {
   outline: 3px solid #bfccf8;
   outline-offset: 2px;
-}
-
-.btn-primary.cta {
-  margin-top: 26px;
-}
-
-/* ---------- Upload page ---------- */
-.success-row {
-  margin-top: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
-
-.success-row .success-chip {
-  margin-top: 0;
-}
-
-.tips-card {
-  background: white;
-  border: 1px solid #e5e9f0;
-  border-radius: 12px;
-  padding: 24px 28px;
-  margin-bottom: 30px;
-}
-
-.tips-card h3 {
-  margin: 0 0 12px;
-  font-size: 17px;
-}
-
-.tips-card ul {
-  margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  color: #596579;
-  font-size: 15px;
 }
 
 /* ---------- Overview page ---------- */
