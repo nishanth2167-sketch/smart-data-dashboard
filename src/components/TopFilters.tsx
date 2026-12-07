@@ -1,32 +1,139 @@
 // The top-bar controls: a search box that lists the matching rows as you type, and a period
-// picker. App owns the state; the charts and cards receive the resulting range and search text.
+// picker (financial or calendar year tabs with a grid of months). App owns the state; the charts
+// and cards receive the resulting range and search text.
 
-import { useMemo, useState } from 'react'
-import { PRESETS, yearLabel, yearsBetween, type Preset } from '../data/periods'
-import { matchesSearch, type Search } from '../data/planner'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ALL_TIME, monthLabel, monthsOf, periodLabel, yearsBetween, type Period } from '../data/periods'
 import type { CleanedDataset } from '../data/cleaning'
+import { matchesSearch, type Search } from '../data/planner'
 import { Icon } from './Icon'
-
-export type Period = { preset: Preset; from?: string; to?: string; year?: number }
 
 type Props = {
   dataset: CleanedDataset
-  hasDates: boolean // the picker is hidden when the file has no date column
+  min?: string // first and last day in the data; the period picker is hidden without them
+  max?: string
   period: Period
   onPeriod: (p: Period) => void
   search: Search
   onSearch: (s: Search) => void
-  min?: string // first and last day in the data, for the custom date inputs
-  max?: string
 }
 
 const SHOWN = 8 // rows listed under the search box
 const CELLS = 4 // columns shown for each listed row
+const TABS = 3 // year tabs visible at once
 
-export function TopFilters({ dataset, hasDates, period, onPeriod, search, onSearch, min, max }: Props) {
+// ---------- The period picker ----------
+
+function PeriodPicker({ min, max, period, onPeriod }: { min: string; max: string; period: Period; onPeriod: (p: Period) => void }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const type = period.type
+  const years = yearsBetween(min, max, type) // newest first
+  const [view, setView] = useState(period.year ?? years[0]) // the tab whose months are shown
+  const [offset, setOffset] = useState(0) // first visible tab
+
+  // Close on a click outside or Escape.
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('mousedown', outside)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
+
+  const switchType = (t: 'fy' | 'year') => {
+    const ys = yearsBetween(min, max, t)
+    setView(ys[0])
+    setOffset(0)
+    onPeriod({ ...ALL_TIME, type: t })
+  }
+  const shown = years.slice(offset, offset + TABS)
+  const months = monthsOf(view, type)
+  const inData = (ym: string) => ym >= min.slice(0, 7) && ym <= max.slice(0, 7)
+
+  return (
+    <div className="period-box" ref={box}>
+      <button type="button" className="period-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="calendar" />
+        <span>{periodLabel(period)}</span>
+        <Icon name="chevronDown" size={14} />
+      </button>
+
+      {open && (
+        <div className="period-popover" role="dialog" aria-label="Choose a period">
+          <div className="period-type" role="group" aria-label="Year type">
+            {(['fy', 'year'] as const).map((t) => (
+              <button key={t} type="button" aria-pressed={type === t} className={type === t ? 'on' : ''} onClick={() => switchType(t)}>
+                {t === 'fy' ? 'Financial' : 'Calendar'}
+              </button>
+            ))}
+          </div>
+
+          <div className="period-tabs">
+            <button type="button" aria-label="Newer years" disabled={offset === 0} onClick={() => setOffset(offset - 1)}>
+              <Icon name="chevronLeft" size={14} />
+            </button>
+            {shown.map((y) => (
+              <button
+                key={y}
+                type="button"
+                className={`period-tab${view === y ? ' view' : ''}${period.kind === 'year' && period.year === y ? ' on' : ''}`}
+                aria-pressed={period.kind === 'year' && period.year === y}
+                onClick={() => { setView(y); onPeriod({ ...period, kind: 'year', year: y }) }}
+              >
+                {type === 'fy' ? `FY ${String(y).slice(2)}-${String(y + 1).slice(2)}` : y}
+              </button>
+            ))}
+            <button type="button" aria-label="Older years" disabled={offset + TABS >= years.length} onClick={() => setOffset(offset + 1)}>
+              <Icon name="chevronRight" size={14} />
+            </button>
+          </div>
+
+          <div className="period-months">
+            {months.map((ym) => (
+              <button
+                key={ym}
+                type="button"
+                disabled={!inData(ym)}
+                className={period.kind === 'month' && period.month === ym ? 'on' : ''}
+                onClick={() => { onPeriod({ ...period, kind: 'month', month: ym, year: view }); setOpen(false) }}
+              >
+                {monthLabel(ym)}
+              </button>
+            ))}
+          </div>
+
+          <div className="period-foot">
+            <button type="button" onClick={() => { onPeriod({ ...ALL_TIME, type }); setOpen(false) }}>All time</button>
+            <button type="button" className={period.kind === 'custom' ? 'on' : ''} onClick={() => onPeriod({ ...period, kind: 'custom', from: period.from ?? min, to: period.to ?? max })}>
+              Custom range
+            </button>
+          </div>
+          {period.kind === 'custom' && (
+            <div className="period-custom">
+              <input type="date" aria-label="From" min={min} max={max} value={period.from ?? ''}
+                onChange={(e) => onPeriod({ ...period, from: e.target.value || undefined })} />
+              <span>to</span>
+              <input type="date" aria-label="To" min={min} max={max} value={period.to ?? ''}
+                onChange={(e) => onPeriod({ ...period, to: e.target.value || undefined })} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------- The whole top-bar group ----------
+
+export function TopFilters({ dataset, min, max, period, onPeriod, search, onSearch }: Props) {
   const [focused, setFocused] = useState(false)
 
-  // The first few rows with the text in any cell. The scan stops as soon as it has enough.
+  // The first few rows with the text in the chosen column(s). The scan stops once it has enough.
   const found = useMemo(() => {
     if (!search.text.trim()) return []
     const out: typeof dataset.rows = []
@@ -53,7 +160,7 @@ export function TopFilters({ dataset, hasDates, period, onPeriod, search, onSear
         <input
           type="search"
           aria-label="Search rows"
-          placeholder={search.column ? `Search ${search.column}` : 'Search rows, e.g. a name or amount'}
+          placeholder={search.column ? `Search ${search.column}` : "Search rows"}
           value={search.text}
           onChange={(e) => onSearch({ ...search, text: e.target.value })}
           onFocus={() => setFocused(true)}
@@ -98,38 +205,7 @@ export function TopFilters({ dataset, hasDates, period, onPeriod, search, onSear
         )}
       </div>
 
-      {hasDates && (
-        <div className="period-box">
-          <Icon name="calendar" />
-          <select
-            aria-label="Period"
-            value={period.preset}
-            onChange={(e) => onPeriod({ preset: e.target.value as Preset, from: min, to: max })}
-          >
-            {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-          </select>
-          {(period.preset === 'year' || period.preset === 'fy') && min && max && (
-            <select
-              aria-label="Year"
-              value={period.year ?? yearsBetween(min, max, period.preset)[0]}
-              onChange={(e) => onPeriod({ ...period, year: Number(e.target.value) })}
-            >
-              {yearsBetween(min, max, period.preset).map((y) => (
-                <option key={y} value={y}>{yearLabel(y, period.preset as 'year' | 'fy')}</option>
-              ))}
-            </select>
-          )}
-          {period.preset === 'custom' && (
-            <>
-              <input type="date" aria-label="From" min={min} max={max} value={period.from ?? ''}
-                onChange={(e) => onPeriod({ ...period, from: e.target.value || undefined })} />
-              <span>to</span>
-              <input type="date" aria-label="To" min={min} max={max} value={period.to ?? ''}
-                onChange={(e) => onPeriod({ ...period, to: e.target.value || undefined })} />
-            </>
-          )}
-        </div>
-      )}
+      {min && max && <PeriodPicker min={min} max={max} period={period} onPeriod={onPeriod} />}
     </div>
   )
 }

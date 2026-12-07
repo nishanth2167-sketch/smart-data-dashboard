@@ -11,7 +11,7 @@ import { SVGRenderer } from 'echarts/renderers'
 import { optionFor } from '../src/components/chartOptions'
 import { cleanTable, type Cell } from '../src/data/cleaning'
 import { filterRows, planDashboard, refreshKpis, type ChartSpec } from '../src/data/planner'
-import { presetRange, yearLabel, yearsBetween } from '../src/data/periods'
+import { monthsOf, periodLabel, periodRange, presetRange, yearLabel, yearsBetween } from '../src/data/periods'
 import { tableFromText } from '../src/data/reader'
 
 echarts.use([
@@ -97,6 +97,19 @@ describe('search and periods', () => {
     expect(yearsBetween('2022-05-01', '2024-02-10', 'year')).toEqual([2024, 2023, 2022])
     expect(yearsBetween('2022-05-01', '2024-02-10', 'fy')).toEqual([2023, 2022])
     expect(yearLabel(2023, 'fy')).toBe('FY 2023–24')
+  })
+
+  it('turns a picked period into dates and a label', () => {
+    const fy = { kind: 'year', type: 'fy', year: 2025 } as const
+    expect(periodRange(fy, '2026-01-10')).toEqual({ from: '2025-04-01', to: '2026-03-31' })
+    expect(periodLabel(fy)).toBe('FY 2025–26')
+    const m = { kind: 'month', type: 'fy', month: '2024-02' } as const
+    expect(periodRange(m, '2026-01-10')).toEqual({ from: '2024-02-01', to: '2024-02-29' })
+    expect(periodLabel(m)).toBe('Feb 2024')
+    expect(periodRange({ kind: 'all', type: 'fy' }, '2026-01-10')).toEqual({})
+    expect(monthsOf(2025, 'fy')[0]).toBe('2025-04')
+    expect(monthsOf(2025, 'fy')[11]).toBe('2026-03')
+    expect(monthsOf(2025, 'year')[0]).toBe('2025-01')
   })
 
   it('search can look in one column and match exactly', () => {

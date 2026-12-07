@@ -3,16 +3,6 @@
 
 export type Preset = 'all' | 'today' | 'month' | 'quarter' | 'year' | 'fy' | 'custom'
 
-export const PRESETS: { id: Preset; label: string }[] = [
-  { id: 'all', label: 'All time' },
-  { id: 'today', label: 'Today' },
-  { id: 'month', label: 'This month' },
-  { id: 'quarter', label: 'This quarter' },
-  { id: 'year', label: 'Calendar year' },
-  { id: 'fy', label: 'Financial year' },
-  { id: 'custom', label: 'Custom' },
-]
-
 // The financial year starts in April (India, UK). Change this number for a January start.
 const FY_START_MONTH: number = 4
 
@@ -62,5 +52,57 @@ export function presetRange(preset: Preset, anchor: string, year?: number): Rang
     }
     default:
       return {} // 'all' and 'custom' are not worked out here
+  }
+}
+
+// ---------- What the top-bar picker chooses ----------
+
+// all = everything; year = a whole calendar or financial year; month = one month; custom = two dates.
+export type Period = {
+  kind: 'all' | 'year' | 'month' | 'custom'
+  type: 'fy' | 'year' // financial or calendar view of the picker
+  year?: number // for 'year', and the tab being viewed
+  month?: string // 'YYYY-MM', for 'month'
+  from?: string
+  to?: string
+}
+
+export const ALL_TIME: Period = { kind: 'all', type: 'fy' }
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+export const monthLabel = (ym: string) => `${MONTH_NAMES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`
+
+// The 12 months ('YYYY-MM') shown for one year tab: Apr–Mar for a financial year, Jan–Dec otherwise.
+export function monthsOf(year: number, type: 'fy' | 'year'): string[] {
+  const first = type === 'year' ? 1 : FY_START_MONTH
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = first - 1 + i
+    return `${year + Math.floor(m / 12)}-${pad((m % 12) + 1)}`
+  })
+}
+
+// The first and last day a Period covers. `latest` is the last day in the data.
+export function periodRange(p: Period, latest: string): Range {
+  switch (p.kind) {
+    case 'year':
+      return presetRange(p.type, latest, p.year)
+    case 'month': {
+      const y = Number(p.month!.slice(0, 4)), m = Number(p.month!.slice(5, 7))
+      return { from: day(y, m, 1), to: day(y, m, lastDay(y, m)) }
+    }
+    case 'custom':
+      return { from: p.from, to: p.to }
+    default:
+      return {}
+  }
+}
+
+// The text on the picker button.
+export function periodLabel(p: Period): string {
+  switch (p.kind) {
+    case 'year': return yearLabel(p.year!, p.type)
+    case 'month': return monthLabel(p.month!)
+    case 'custom': return p.from || p.to ? `${p.from ?? '…'} – ${p.to ?? '…'}` : 'Custom range'
+    default: return 'All time'
   }
 }

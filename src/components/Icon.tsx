@@ -11,6 +11,7 @@ const PATHS = {
   search: 'M7 12a5 5 0 100-10 5 5 0 000 10z M10.8 10.8L14 14',
   close: 'M4 4l8 8 M12 4l-8 8',
   calendar: 'M2.5 4h11v9.5h-11z M2.5 7h11 M5.5 2.5v3 M10.5 2.5v3',
+  chevronDown: 'M3.5 6L8 10.5 12.5 6',
   chevronLeft: 'M10 3.5L5.5 8l4.5 4.5',
   chevronRight: 'M6 3.5L10.5 8 6 12.5',
   check: 'M3.5 8.5l3 3 6-7',

@@ -66,21 +66,21 @@ describe('top bar filters', () => {
     fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, { target: { files: [new File([csv], 'messy_sales.csv')] } })
     await screen.findByText('messy_sales.csv')
 
-    const period = screen.getByLabelText('Period') as HTMLSelectElement
-    expect(Array.from(period.options).map((o) => o.text)).toEqual(
-      ['All time', 'Today', 'This month', 'This quarter', 'Calendar year', 'Financial year', 'Custom'])
-    fireEvent.change(period, { target: { value: 'fy' } })
-    const year = screen.getByLabelText('Year') as HTMLSelectElement
-    expect(year.options[0].text).toMatch(/^FY [0-9]{4}–[0-9]{2}$/)
+    fireEvent.click(screen.getByRole('button', { name: /All time/ })) // opens the picker
+    const dialog = screen.getByRole('dialog', { name: 'Choose a period' })
+    expect(within(dialog).getByRole('button', { name: 'Financial' })).toBeTruthy()
+    expect(within(dialog).getAllByRole('button', { name: /^FY [0-9]{2}-[0-9]{2}$/ }).length).toBeGreaterThan(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Calendar' }))
+    expect(within(dialog).getAllByRole('button', { name: /^20[0-9]{2}$/ }).length).toBeGreaterThan(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Custom range' }))
+    expect(screen.getByLabelText('From')).toBeTruthy()
     const column = screen.getByLabelText('Search in') as HTMLSelectElement
     expect(Array.from(column.options).map((o) => o.text)).toContain('Region')
     expect(screen.getByRole('button', { name: 'Exact' })).toBeTruthy()
     expect(screen.getByLabelText('Search rows')).toBeTruthy()
-    fireEvent.change(period, { target: { value: 'custom' } })
-    expect(screen.getByLabelText('From')).toBeTruthy()
 
     fireEvent.click(within(screen.getByRole('navigation')).getByText('Columns'))
     await screen.findByText(/Type and meaning/i).catch(() => null)
-    expect(screen.queryByLabelText('Period')).toBeNull()
+    expect(screen.queryByLabelText('Search rows')).toBeNull()
   })
 })

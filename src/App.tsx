@@ -3,11 +3,11 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import './App.css'
 import { EmptyState } from './components/EmptyState'
 import { Sidebar } from './components/Sidebar'
-import { TopFilters, type Period } from './components/TopFilters'
+import { TopFilters } from './components/TopFilters'
 import { DropOverlay, UploadButton, WelcomeScreen } from './components/Upload'
 import { analyseDataset, type DashboardModel } from './analysis'
 import { cleanTable, type CleanedDataset } from './data/cleaning'
-import { presetRange } from './data/periods'
+import { ALL_TIME, periodRange, type Period } from './data/periods'
 import { planDashboard, type Search } from './data/planner'
 import { readFile } from './data/reader'
 import { PAGES, type PageId } from './navigation'
@@ -51,7 +51,7 @@ function App() {
   // Which charts to draw: worked out once per file.
   const plan = useMemo(() => (dataset ? planDashboard(dataset) : null), [dataset])
   // Top-bar filters. They are reset when a new file arrives (see processFile).
-  const [period, setPeriod] = useState<Period>({ preset: 'all' })
+  const [period, setPeriod] = useState<Period>(ALL_TIME)
   const [search, setSearch] = useState<Search>({ text: '' })
   // First and last day in the data: the anchor for presets and the limits of the custom dates.
   const bounds = useMemo(() => {
@@ -67,7 +67,7 @@ function App() {
     }
     return { min, max }
   }, [dataset, plan])
-  const range = period.preset === 'all' ? {} : period.preset === 'custom' ? period : presetRange(period.preset, bounds.max, period.year)
+  const range = periodRange(period, bounds.max)
   const model: DashboardModel = { data, fileName, ...analysis }
 
   const hasData = data.length > 0
@@ -101,7 +101,7 @@ function App() {
       setDataset(cleanTable(table, file.name))
       setFileName(file.name)
       setUploadCount((n) => n + 1)
-      setPeriod({ preset: 'all' })
+      setPeriod(ALL_TIME)
       setSearch({ text: '' })
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Please try another file.'
@@ -163,13 +163,12 @@ function App() {
             {hasData && activePage === 'dashboard' && (
               <TopFilters
                 dataset={dataset!}
-                hasDates={!!bounds.max}
                 period={period}
                 onPeriod={setPeriod}
                 search={search}
                 onSearch={setSearch}
-                min={bounds.min}
-                max={bounds.max}
+                min={bounds.min || undefined}
+                max={bounds.max || undefined}
               />
             )}
             <UploadButton onFile={processFile} isLoading={isLoading} />
