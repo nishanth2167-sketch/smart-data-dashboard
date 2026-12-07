@@ -594,7 +594,8 @@ const doughnut: Builder = (rows, r) => {
 const halfDoughnut: Builder = (rows, r) => {
   const [v, t] = r.measures
   const actual = total(numbers(rows, v.name), v.agg)
-  const target = total(numbers(rows, t.name), t.agg)
+  // Added up or averaged the same way as the value: a total against an average means nothing.
+  const target = total(numbers(rows, t.name), v.agg)
   if (target <= 0) return null
   return {
     title: `${v.name} against ${t.name}`,
@@ -931,7 +932,7 @@ function candidates(a: Analysis): Recipe[] {
     // shortcut: with no shared word, only a total of a believable size is paired (30% to 300% of the
     // target), so a goal that is barely started goes unshown. Let the user pick the pair if that matters.
     const believable = (m: Measure) => {
-      const share = total(m.values, m.ref.agg) / total(t.values, t.ref.agg)
+      const share = total(m.values, m.ref.agg) / total(t.values, m.ref.agg)
       return share >= 0.3 && share <= 3
     }
     const v = values.find((m) => tokenize(m.ref.name).some((w) => words.includes(w))) ?? values.find(believable)

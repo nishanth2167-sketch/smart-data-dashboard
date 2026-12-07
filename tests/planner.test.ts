@@ -96,12 +96,12 @@ describe('planDashboard without a date column', () => {
     expect(w.insight).toMatch(/^Cost and Tax take \d+% of Revenue, leaving \d+% as Profit\.$/)
   })
 
-  // Skipped: Budget is averaged while Revenue is added up, so the planner no longer pairs them
-  // (before, it showed a meaningless percentage). Needs a planner fix.
-  it.skip('compares Revenue with its Budget', () => {
+  it('compares Revenue with its Budget', () => {
     const [g] = byKind(plan, 'halfDoughnut')
     expect(g.measures.map((m) => m.name)).toEqual(['Revenue', 'Budget'])
-    expect(g.insight).toMatch(/^Revenue reached \d+% of Budget/)
+    // Both added up, although a Budget column on its own would be averaged.
+    expect(g.series[0].values).toEqual([sum(2), sum(6)])
+    expect(g.insight).toContain(`Revenue reached ${Math.round((sum(2) / sum(6)) * 100)}% of Budget`)
   })
 })
 
