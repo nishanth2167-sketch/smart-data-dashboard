@@ -121,3 +121,18 @@ describe('Duration columns', () => {
     expect(out.columns.find((c) => c.name === 'Delivery Days')?.semantic).toBe('Duration')
   })
 })
+
+describe('rows read', () => {
+  const read = (text: string) => {
+    const { rowsRead, rowsKept } = cleanTable(tableFromText(text), 't.csv').report
+    return [rowsRead, rowsKept]
+  }
+
+  it('does not count title lines, headers or blank lines', () => {
+    expect(read('Sales report\n\nCity,Sales\nPune,10\n\nDelhi,20\nCity,Sales\nGoa,30\n\n')).toEqual([3, 3])
+  })
+
+  it('still counts a duplicate data row as removed', () => {
+    expect(read('City,Sales\nPune,10\nDelhi,20\nPune,10\n')).toEqual([3, 2])
+  })
+})

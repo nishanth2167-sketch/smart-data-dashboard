@@ -757,7 +757,7 @@ function checkNumbers(name: string, semantic: string, values: unknown[], log: Lo
 export function cleanTable(table: RawTable, fileName: string): CleanedDataset {
   const log = new Log()
   const original = table.matrix
-  let rowsRead = table.truncatedFrom ?? original.length // data rows, once the header is found
+  let rowsRead = table.truncatedFrom ?? original.length // ends up as data rows: no blank, title or header lines
   const columnsRead = original.reduce((w, r) => Math.max(w, r.length), 0)
 
   if (original.length === 0 || columnsRead === 0) {
@@ -803,6 +803,7 @@ export function cleanTable(table: RawTable, fileName: string): CleanedDataset {
   const beforeBlank = grid.length
   grid = grid.filter((r) => !r.cells.every(isBlank))
   log.step('fix', 'Removed empty rows', beforeBlank - grid.length, 'rows')
+  rowsRead -= beforeBlank - grid.length
 
   if (grid.length === 0) throw new Error('This file is empty.')
 
@@ -823,7 +824,7 @@ export function cleanTable(table: RawTable, fileName: string): CleanedDataset {
 
   if (hasHeader) {
     headerCells = grid[headerIndex].cells
-    rowsRead -= 1
+    rowsRead -= headerIndex + 1
     log.step('fix', 'Skipped rows above the header', headerIndex, 'rows', 'Title or notes above the column names were ignored.')
   } else {
     headerCells = Array.from({ length: width }, () => null)
@@ -837,6 +838,7 @@ export function cleanTable(table: RawTable, fileName: string): CleanedDataset {
     const before = body.length
     body = body.filter((r) => !r.cells.every((c, i) => normalizeText(asText(c)).toLowerCase() === headerLower[i]))
     log.step('fix', 'Removed repeated header rows', before - body.length, 'rows')
+    rowsRead -= before - body.length
   }
 
   // "Total" rows
