@@ -136,3 +136,29 @@ describe('refreshKpis', () => {
     expect(revenue.value).toBeLessThan(plan.kpis.find((k) => k.id === 'kpi-Revenue')!.value)
   })
 })
+
+// Column names and values come from the uploaded file, and ECharts inserts a formatter's result as HTML.
+describe('hover boxes', () => {
+  const bad = '<img src=x onerror=alert(1)>'
+  const spec = (kind: ChartSpec['kind']): ChartSpec => ({
+    id: kind, kind, title: bad, insight: bad, section: 'Performance', score: 0, format: 'number',
+    measures: [{ name: bad, agg: 'sum', format: 'number' }, { name: bad, agg: 'sum', format: 'number' }],
+    dims: [bad],
+    labels: [bad, bad],
+    series: [{ name: bad, values: [1, 2] }, { name: bad, values: [3, 4] }],
+  })
+  const item: Partial<Record<ChartSpec['kind'], unknown>> = {
+    waterfall: [{ dataIndex: 0 }],
+    heatmap: { value: [0, 0, 1] },
+    scatter: { value: [1, 2] },
+    line: [{ axisValue: bad, seriesName: bad, value: 1 }],
+    multiXAxisLine: [{ axisValue: bad, seriesName: bad, value: 1 }],
+  }
+
+  it.each(Object.keys(item) as ChartSpec['kind'][])('shows text from the file as text (%s)', (kind) => {
+    const tooltip = optionFor(spec(kind)).tooltip as { formatter: (p: unknown) => string }
+    const html = tooltip.formatter(item[kind])
+    expect(html).not.toContain('<img')
+    expect(html).toContain('img src=x') // still readable
+  })
+})

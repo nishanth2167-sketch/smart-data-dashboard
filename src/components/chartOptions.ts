@@ -232,7 +232,7 @@ const waterfall: Make = (spec) => {
       axisPointer: { type: 'shadow' },
       formatter: (items: { dataIndex: number }[]) => {
         const i = items[0].dataIndex
-        return `${spec.labels[i]}: <b>${fmt(changes[i])}</b>`
+        return `${esc(spec.labels[i])}: <b>${fmt(changes[i])}</b>`
       },
     },
     grid: grid(16),
@@ -258,7 +258,7 @@ const heatmap: Make = (spec) => {
     tooltip: {
       ...(base(spec, false).tooltip as object),
       formatter: (p: { value: [number, number, number] }) =>
-        `${spec.labels[p.value[0]]} × ${spec.series[p.value[1]].name}: <b>${fmtFor(spec)(p.value[2])}</b>`,
+        `${esc(spec.labels[p.value[0]])} × ${esc(spec.series[p.value[1]].name)}: <b>${fmtFor(spec)(p.value[2])}</b>`,
     },
     grid: { ...grid(8), bottom: 44 },
     xAxis: { ...categoryAxis(spec.labels), splitArea: { show: false } },
@@ -292,7 +292,7 @@ const scatter: Make = (spec) => {
       ...(base(spec, false).tooltip as object),
       trigger: 'item',
       formatter: (p: { value: [number, number] }) =>
-        `${xm.name}: <b>${fmtFor(spec, xm)(p.value[0])}</b><br/>${ym.name}: <b>${fmtFor(spec, ym)(p.value[1])}</b>`,
+        `${esc(xm.name)}: <b>${fmtFor(spec, xm)(p.value[0])}</b><br/>${esc(ym.name)}: <b>${fmtFor(spec, ym)(p.value[1])}</b>`,
     },
     grid: grid(16),
     xAxis: { ...valueAxis(fmtFor(spec, xm)), scale: true, name: xm.name, nameLocation: 'middle', nameGap: 28, nameTextStyle: { color: MUTED } },
