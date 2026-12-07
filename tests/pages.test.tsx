@@ -68,7 +68,13 @@ describe('top bar filters', () => {
 
     const period = screen.getByLabelText('Period') as HTMLSelectElement
     expect(Array.from(period.options).map((o) => o.text)).toEqual(
-      ['All time', 'Today', 'This month', 'This quarter', 'Financial year', 'Last FY', 'Custom'])
+      ['All time', 'Today', 'This month', 'This quarter', 'Calendar year', 'Financial year', 'Custom'])
+    fireEvent.change(period, { target: { value: 'fy' } })
+    const year = screen.getByLabelText('Year') as HTMLSelectElement
+    expect(year.options[0].text).toMatch(/^FY [0-9]{4}–[0-9]{2}$/)
+    const column = screen.getByLabelText('Search in') as HTMLSelectElement
+    expect(Array.from(column.options).map((o) => o.text)).toContain('Region')
+    expect(screen.getByRole('button', { name: 'Exact' })).toBeTruthy()
     expect(screen.getByLabelText('Search rows')).toBeTruthy()
     fireEvent.change(period, { target: { value: 'custom' } })
     expect(screen.getByLabelText('From')).toBeTruthy()

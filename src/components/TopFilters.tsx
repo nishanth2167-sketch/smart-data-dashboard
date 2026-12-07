@@ -2,19 +2,20 @@
 // picker. App owns the state; the charts and cards receive the resulting range and search text.
 
 import { useMemo, useState } from 'react'
-import { PRESETS, type Preset } from '../data/periods'
+import { PRESETS, yearLabel, yearsBetween, type Preset } from '../data/periods'
+import { matchesSearch, type Search } from '../data/planner'
 import type { CleanedDataset } from '../data/cleaning'
 import { Icon } from './Icon'
 
-export type Period = { preset: Preset; from?: string; to?: string }
+export type Period = { preset: Preset; from?: string; to?: string; year?: number }
 
 type Props = {
   dataset: CleanedDataset
   hasDates: boolean // the picker is hidden when the file has no date column
   period: Period
   onPeriod: (p: Period) => void
-  search: string
-  onSearch: (text: string) => void
+  search: Search
+  onSearch: (s: Search) => void
   min?: string // first and last day in the data, for the custom date inputs
   max?: string
 }
@@ -27,11 +28,10 @@ export function TopFilters({ dataset, hasDates, period, onPeriod, search, onSear
 
   // The first few rows with the text in any cell. The scan stops as soon as it has enough.
   const found = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    if (!needle) return []
+    if (!search.text.trim()) return []
     const out: typeof dataset.rows = []
     for (const row of dataset.rows) {
-      if (Object.values(row).some((v) => v !== null && String(v).toLowerCase().includes(needle))) out.push(row)
+      if (matchesSearch(row, search)) out.push(row)
       if (out.length === SHOWN) break
     }
     return out
@@ -41,24 +41,42 @@ export function TopFilters({ dataset, hasDates, period, onPeriod, search, onSear
     <div className="top-filters">
       <div className="search-box">
         <Icon name="search" />
+        <select
+          className="search-column"
+          aria-label="Search in"
+          value={search.column ?? ''}
+          onChange={(e) => onSearch({ ...search, column: e.target.value || undefined })}
+        >
+          <option value="">All columns</option>
+          {dataset.columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+        </select>
         <input
           type="search"
           aria-label="Search rows"
-          placeholder="Search rows, e.g. a name, region or amount"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
+          placeholder={search.column ? `Search ${search.column}` : 'Search rows, e.g. a name or amount'}
+          value={search.text}
+          onChange={(e) => onSearch({ ...search, text: e.target.value })}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
-        {search && (
-          <button type="button" className="search-clear" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={() => onSearch('')}>
+        <button
+          type="button"
+          className={`search-exact${search.exact ? ' on' : ''}`}
+          aria-pressed={!!search.exact}
+          title="Exact match: the whole cell must equal the text"
+          onClick={() => onSearch({ ...search, exact: !search.exact })}
+        >
+          Exact
+        </button>
+        {search.text && (
+          <button type="button" className="search-clear" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={() => onSearch({ ...search, text: '' })}>
             <Icon name="close" size={14} />
           </button>
         )}
-        {focused && search.trim() && (
+        {focused && search.text.trim() && (
           <div className="search-results" role="listbox" aria-label="Matching rows">
             {found.length === 0 ? (
-              <p className="search-empty">No rows contain “{search.trim()}”</p>
+              <p className="search-empty">No rows {search.exact ? 'equal' : 'contain'} “{search.text.trim()}”</p>
             ) : (
               <>
                 {found.map((row, i) => (
@@ -90,6 +108,17 @@ export function TopFilters({ dataset, hasDates, period, onPeriod, search, onSear
           >
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
+          {(period.preset === 'year' || period.preset === 'fy') && min && max && (
+            <select
+              aria-label="Year"
+              value={period.year ?? yearsBetween(min, max, period.preset)[0]}
+              onChange={(e) => onPeriod({ ...period, year: Number(e.target.value) })}
+            >
+              {yearsBetween(min, max, period.preset).map((y) => (
+                <option key={y} value={y}>{yearLabel(y, period.preset as 'year' | 'fy')}</option>
+              ))}
+            </select>
+          )}
           {period.preset === 'custom' && (
             <>
               <input type="date" aria-label="From" min={min} max={max} value={period.from ?? ''}

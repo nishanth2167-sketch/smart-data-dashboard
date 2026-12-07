@@ -6,7 +6,7 @@ import { AutoCharts } from '../components/AutoCharts'
 import { CompletenessRing } from '../components/CompletenessRing'
 import type { DashboardModel } from '../analysis'
 import type { CleanedDataset } from '../data/cleaning'
-import { filterRows, formatValue, refreshKpis, type DashboardPlan, type Kpi } from '../data/planner'
+import { filterRows, formatValue, refreshKpis, type Search, type DashboardPlan, type Kpi } from '../data/planner'
 
 // One headline number, with a badge for the change against the previous whole period.
 function KpiCard({ kpi }: { kpi: Kpi }) {
@@ -85,7 +85,7 @@ type DashboardPageProps = {
   dataset: CleanedDataset
   plan: DashboardPlan
   period: { from?: string; to?: string }
-  search: string
+  search: Search
 }
 
 export function DashboardPage({ model, dataset, plan, period, search }: DashboardPageProps) {

@@ -1632,3 +1632,30 @@ html {
   color: #788296;
   font-size: 13px;
 }
+
+.search-column {
+  max-width: 120px;
+  padding-right: 4px;
+  border-right: 1px solid #e5e9f0 !important;
+  color: #788296 !important;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.search-exact {
+  padding: 2px 8px;
+  border: 1px solid #dde2ea;
+  border-radius: 6px;
+  background: white;
+  color: #788296;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.search-exact.on {
+  background: #eef2ff;
+  border-color: #5574e8;
+  color: #3d5bd9;
+}

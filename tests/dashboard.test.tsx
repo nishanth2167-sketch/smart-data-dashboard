@@ -24,7 +24,7 @@ const model = { data: dataset.rows, fileName: 'messy_sales.csv', ...analyseDatas
 
 describe('DashboardPage', () => {
   beforeEach(() => {
-    render(<DashboardPage model={model} dataset={dataset} plan={plan} period={{}} search="" />)
+    render(<DashboardPage model={model} dataset={dataset} plan={plan} period={{}} search={{ text: '' }} />)
   })
 
   it('shows the file, 4 KPI cards and the charts', () => {

@@ -99,7 +99,22 @@ export type RowFilter = {
   to?: string // ISO day, inclusive
   dim?: string // category column for the chips
   keep?: string[] // chip values to keep
-  search?: string // keep rows with this text in any cell (not case-sensitive)
+  search?: Search
+}
+
+// What the search box asks for: text in any cell, or in one column; contained in, or exactly equal to.
+export type Search = { text: string; column?: string; exact?: boolean }
+
+// Does this row match? (Not case-sensitive. An empty search matches everything.)
+export function matchesSearch(row: Row, s: Search): boolean {
+  const needle = s.text.trim().toLowerCase()
+  if (!needle) return true
+  const hit = (v: unknown) => {
+    if (v === null || v === undefined) return false
+    const t = String(v).toLowerCase()
+    return s.exact ? t === needle : t.includes(needle)
+  }
+  return s.column ? hit(row[s.column]) : Object.values(row).some(hit)
 }
 
 // ---------- Tuning ----------
@@ -1147,11 +1162,11 @@ export function planDashboard(dataset: CleanedDataset): DashboardPlan {
 export function filterRows(rows: Row[], f: RowFilter): Row[] {
   const byDate = !!f.date && !!(f.from || f.to)
   const keep = f.dim && f.keep?.length ? new Set(f.keep) : null
-  const needle = f.search?.trim().toLowerCase() || ''
-  if (!byDate && !keep && !needle) return rows
+  const search = f.search?.text.trim() ? f.search : null
+  if (!byDate && !keep && !search) return rows
   return rows.filter((row) => {
     // shortcut: searching turns every cell into text on each keystroke; index the rows if huge files feel slow.
-    if (needle && !Object.values(row).some((v) => v !== null && String(v).toLowerCase().includes(needle))) return false
+    if (search && !matchesSearch(row, search)) return false
     if (byDate) {
       const d = isoDay(row[f.date!])
       if (d === null || (f.from && d < f.from) || (f.to && d > f.to)) return false

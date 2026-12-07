@@ -11,7 +11,7 @@ import {
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { CleanedDataset } from '../data/cleaning'
-import { filterRows, refreshChart, type ChartSpec, type DashboardPlan, type RowFilter } from '../data/planner'
+import { filterRows, refreshChart, type ChartSpec, type DashboardPlan, type RowFilter, type Search } from '../data/planner'
 import { optionFor } from './chartOptions'
 
 // Only the pieces we use are bundled. (Radar needs RadarComponent, the heatmap needs VisualMap.)
@@ -78,7 +78,7 @@ export function AutoCharts({ dataset, plan, period, search }: {
   dataset: CleanedDataset
   plan: DashboardPlan
   period: { from?: string; to?: string }
-  search: string
+  search: Search
 }) {
   const [chip, setChip] = useState<{ dim?: string; keep?: string[] }>({})
   const filter: RowFilter = useMemo(

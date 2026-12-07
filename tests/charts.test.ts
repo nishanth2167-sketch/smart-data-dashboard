@@ -11,7 +11,7 @@ import { SVGRenderer } from 'echarts/renderers'
 import { optionFor } from '../src/components/chartOptions'
 import { cleanTable, type Cell } from '../src/data/cleaning'
 import { filterRows, planDashboard, refreshKpis, type ChartSpec } from '../src/data/planner'
-import { presetRange } from '../src/data/periods'
+import { presetRange, yearLabel, yearsBetween } from '../src/data/periods'
 import { tableFromText } from '../src/data/reader'
 
 echarts.use([
@@ -76,11 +76,11 @@ describe('filterRows', () => {
 
 describe('search and periods', () => {
   it('search keeps rows with the text in any cell, ignoring case', () => {
-    const out = filterRows(messy.rows, { search: 'nOrTh' })
+    const out = filterRows(messy.rows, { search: { text: 'nOrTh' } })
     expect(out.length).toBeGreaterThan(0)
     expect(out.length).toBeLessThan(messy.rows.length)
     expect(out.every((r) => Object.values(r).some((v) => String(v).toLowerCase().includes('north')))).toBe(true)
-    expect(filterRows(messy.rows, { search: '  ' })).toBe(messy.rows)
+    expect(filterRows(messy.rows, { search: { text: '  ' } })).toBe(messy.rows)
   })
 
   it('presets are counted back from the last day in the data', () => {
@@ -89,7 +89,22 @@ describe('search and periods', () => {
     expect(presetRange('quarter', '2024-06-14')).toEqual({ from: '2024-04-01', to: '2024-06-30' })
     expect(presetRange('fy', '2024-06-14')).toEqual({ from: '2024-04-01', to: '2025-03-31' })
     expect(presetRange('fy', '2024-02-10')).toEqual({ from: '2023-04-01', to: '2024-03-31' })
-    expect(presetRange('lastfy', '2024-06-14')).toEqual({ from: '2023-04-01', to: '2024-03-31' })
+  })
+
+  it('picks a calendar or financial year', () => {
+    expect(presetRange('year', '2024-06-14', 2022)).toEqual({ from: '2022-01-01', to: '2022-12-31' })
+    expect(presetRange('fy', '2024-06-14', 2022)).toEqual({ from: '2022-04-01', to: '2023-03-31' })
+    expect(yearsBetween('2022-05-01', '2024-02-10', 'year')).toEqual([2024, 2023, 2022])
+    expect(yearsBetween('2022-05-01', '2024-02-10', 'fy')).toEqual([2023, 2022])
+    expect(yearLabel(2023, 'fy')).toBe('FY 2023–24')
+  })
+
+  it('search can look in one column and match exactly', () => {
+    const rows = [{ Region: 'North', City: 'North Bay' }, { Region: 'South', City: 'North Pole' }]
+    expect(filterRows(rows, { search: { text: 'north', column: 'Region' } })).toHaveLength(1)
+    expect(filterRows(rows, { search: { text: 'north' } })).toHaveLength(2)
+    expect(filterRows(rows, { search: { text: 'north', column: 'City', exact: true } })).toHaveLength(0)
+    expect(filterRows(rows, { search: { text: 'NORTH bay', column: 'City', exact: true } })).toHaveLength(1)
   })
 })
 
