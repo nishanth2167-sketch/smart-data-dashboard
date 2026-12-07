@@ -58,3 +58,23 @@ describe('navigation', () => {
     expect(screen.getByText('Categories')).toBeTruthy()
   })
 })
+
+describe('top bar filters', () => {
+  it('shows a period picker and search on the dashboard only', async () => {
+    const { container } = render(<App />)
+    expect(screen.queryByLabelText('Period')).toBeNull() // nothing before a file is loaded
+    fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, { target: { files: [new File([csv], 'messy_sales.csv')] } })
+    await screen.findByText('messy_sales.csv')
+
+    const period = screen.getByLabelText('Period') as HTMLSelectElement
+    expect(Array.from(period.options).map((o) => o.text)).toEqual(
+      ['All time', 'Today', 'This month', 'This quarter', 'Financial year', 'Last FY', 'Custom'])
+    expect(screen.getByLabelText('Search rows')).toBeTruthy()
+    fireEvent.change(period, { target: { value: 'custom' } })
+    expect(screen.getByLabelText('From')).toBeTruthy()
+
+    fireEvent.click(within(screen.getByRole('navigation')).getByText('Columns'))
+    await screen.findByText(/Type and meaning/i).catch(() => null)
+    expect(screen.queryByLabelText('Period')).toBeNull()
+  })
+})

@@ -98,6 +98,7 @@ export type RowFilter = {
   to?: string // ISO day, inclusive
   dim?: string // category column for the chips
   keep?: string[] // chip values to keep
+  search?: string // keep rows with this text in any cell (not case-sensitive)
 }
 
 // ---------- Tuning ----------
@@ -1144,8 +1145,11 @@ export function planDashboard(dataset: CleanedDataset): DashboardPlan {
 export function filterRows(rows: Row[], f: RowFilter): Row[] {
   const byDate = !!f.date && !!(f.from || f.to)
   const keep = f.dim && f.keep?.length ? new Set(f.keep) : null
-  if (!byDate && !keep) return rows
+  const needle = f.search?.trim().toLowerCase() || ''
+  if (!byDate && !keep && !needle) return rows
   return rows.filter((row) => {
+    // shortcut: searching turns every cell into text on each keystroke; index the rows if huge files feel slow.
+    if (needle && !Object.values(row).some((v) => v !== null && String(v).toLowerCase().includes(needle))) return false
     if (byDate) {
       const d = isoDay(row[f.date!])
       if (d === null || (f.from && d < f.from) || (f.to && d > f.to)) return false

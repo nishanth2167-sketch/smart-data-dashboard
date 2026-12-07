@@ -79,9 +79,15 @@ function HealthCard({ dataset, completeness }: { dataset: CleanedDataset; comple
   )
 }
 
-type DashboardPageProps = { model: DashboardModel; dataset: CleanedDataset; plan: DashboardPlan }
+type DashboardPageProps = {
+  model: DashboardModel
+  dataset: CleanedDataset
+  plan: DashboardPlan
+  period: { from?: string; to?: string }
+  search: string
+}
 
-export function DashboardPage({ model, dataset, plan }: DashboardPageProps) {
+export function DashboardPage({ model, dataset, plan, period, search }: DashboardPageProps) {
   return (
     <>
       <header className="page-header">
@@ -95,7 +101,7 @@ export function DashboardPage({ model, dataset, plan }: DashboardPageProps) {
         {plan.kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
       </div>
 
-      <AutoCharts dataset={dataset} plan={plan} />
+      <AutoCharts dataset={dataset} plan={plan} period={period} search={search} />
 
       <HealthCard dataset={dataset} completeness={model.summary.completeness} />
     </>

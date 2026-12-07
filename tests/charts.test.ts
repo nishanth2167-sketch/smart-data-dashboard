@@ -11,6 +11,7 @@ import { SVGRenderer } from 'echarts/renderers'
 import { optionFor } from '../src/components/chartOptions'
 import { cleanTable, type Cell } from '../src/data/cleaning'
 import { filterRows, planDashboard, type ChartSpec } from '../src/data/planner'
+import { presetRange } from '../src/data/periods'
 import { tableFromText } from '../src/data/reader'
 
 echarts.use([
@@ -70,5 +71,24 @@ describe('filterRows', () => {
       expect(String(r['Order Date']).slice(0, 7)).toBe('2024-03')
       expect(r['Region']).toBe('North')
     }
+  })
+})
+
+describe('search and periods', () => {
+  it('search keeps rows with the text in any cell, ignoring case', () => {
+    const out = filterRows(messy.rows, { search: 'nOrTh' })
+    expect(out.length).toBeGreaterThan(0)
+    expect(out.length).toBeLessThan(messy.rows.length)
+    expect(out.every((r) => Object.values(r).some((v) => String(v).toLowerCase().includes('north')))).toBe(true)
+    expect(filterRows(messy.rows, { search: '  ' })).toBe(messy.rows)
+  })
+
+  it('presets are counted back from the last day in the data', () => {
+    expect(presetRange('today', '2024-06-14')).toEqual({ from: '2024-06-14', to: '2024-06-14' })
+    expect(presetRange('month', '2024-02-10')).toEqual({ from: '2024-02-01', to: '2024-02-29' })
+    expect(presetRange('quarter', '2024-06-14')).toEqual({ from: '2024-04-01', to: '2024-06-30' })
+    expect(presetRange('fy', '2024-06-14')).toEqual({ from: '2024-04-01', to: '2025-03-31' })
+    expect(presetRange('fy', '2024-02-10')).toEqual({ from: '2023-04-01', to: '2024-03-31' })
+    expect(presetRange('lastfy', '2024-06-14')).toEqual({ from: '2023-04-01', to: '2024-03-31' })
   })
 })

@@ -73,22 +73,18 @@ function ChartCard({ spec }: { spec: ChartSpec }) {
 
 // ---------- The whole chart area ----------
 
-export function AutoCharts({ dataset, plan }: { dataset: CleanedDataset; plan: DashboardPlan }) {
-  const [filter, setFilter] = useState<RowFilter>({})
-
-  // First and last day in the data, for the date inputs.
-  const dateRange = useMemo(() => {
-    if (!plan.timeline) return null
-    let min = '', max = ''
-    for (const row of dataset.rows) {
-      const v = row[plan.timeline]
-      if (typeof v !== 'string') continue
-      const d = v.slice(0, 10)
-      if (!min || d < min) min = d
-      if (!max || d > max) max = d
-    }
-    return min ? { min, max } : null
-  }, [dataset, plan.timeline])
+// `period` and `search` come from the top bar; the category chips live here.
+export function AutoCharts({ dataset, plan, period, search }: {
+  dataset: CleanedDataset
+  plan: DashboardPlan
+  period: { from?: string; to?: string }
+  search: string
+}) {
+  const [chip, setChip] = useState<{ dim?: string; keep?: string[] }>({})
+  const filter: RowFilter = useMemo(
+    () => ({ ...chip, search, date: plan.timeline, from: period.from, to: period.to }),
+    [chip, search, plan.timeline, period.from, period.to]
+  )
 
   // Chips: the category with the fewest values (Region before Customer); yes/no columns last.
   const chips = useMemo(() => {
@@ -120,37 +116,17 @@ export function AutoCharts({ dataset, plan }: { dataset: CleanedDataset; plan: D
   )
 
   const toggleChip = (value: string) => {
-    const keep = new Set(filter.keep ?? [])
+    const keep = new Set(chip.keep ?? [])
     if (keep.has(value)) keep.delete(value)
     else keep.add(value)
-    setFilter({ ...filter, dim: chips?.dim, keep: [...keep] })
+    setChip({ dim: chips?.dim, keep: [...keep] })
   }
   const filtered = rows !== dataset.rows
 
   return (
     <div className="ac">
-      {(dateRange || chips) && (
+      {(chips || filtered) && (
         <div className="ac-filters" role="group" aria-label="Filter the charts">
-          {dateRange && (
-            <label className="ac-date">
-              <span>From</span>
-              <input
-                type="date"
-                min={dateRange.min}
-                max={dateRange.max}
-                value={filter.from ?? dateRange.min}
-                onChange={(e) => setFilter({ ...filter, date: plan.timeline, from: e.target.value || undefined })}
-              />
-              <span>to</span>
-              <input
-                type="date"
-                min={dateRange.min}
-                max={dateRange.max}
-                value={filter.to ?? dateRange.max}
-                onChange={(e) => setFilter({ ...filter, date: plan.timeline, to: e.target.value || undefined })}
-              />
-            </label>
-          )}
           {chips && (
             <div className="ac-chips">
               <span>{chips.dim}</span>
@@ -158,8 +134,8 @@ export function AutoCharts({ dataset, plan }: { dataset: CleanedDataset; plan: D
                 <button
                   key={v}
                   type="button"
-                  className={`ac-chip${filter.keep?.includes(v) ? ' on' : ''}`}
-                  aria-pressed={!!filter.keep?.includes(v)}
+                  className={`ac-chip${chip.keep?.includes(v) ? ' on' : ''}`}
+                  aria-pressed={!!chip.keep?.includes(v)}
                   onClick={() => toggleChip(v)}
                 >
                   {v}
@@ -168,10 +144,11 @@ export function AutoCharts({ dataset, plan }: { dataset: CleanedDataset; plan: D
             </div>
           )}
           {filtered && (
-            <button type="button" className="ac-clear" onClick={() => setFilter({})}>
-              Clear filters ({rows.length.toLocaleString()} of {dataset.rows.length.toLocaleString()} rows)
-            </button>
+            <span className="ac-count">Showing {rows.length.toLocaleString()} of {dataset.rows.length.toLocaleString()} rows</span>
           )}
+          {chip.keep?.length ? (
+            <button type="button" className="ac-clear" onClick={() => setChip({})}>Clear chips</button>
+          ) : null}
         </div>
       )}
 
