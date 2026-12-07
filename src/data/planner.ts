@@ -107,16 +107,14 @@ export type Search = { text: string; column?: string; exact?: boolean }
 
 // Does this row match? (Not case-sensitive. An empty search matches everything.)
 export function matchesSearch(row: Row, s: Search): boolean {
-  if (!s.text.trim()) return true
-  return s.column ? cellMatches(row[s.column], s) : Object.values(row).some((v) => cellMatches(v, s))
-}
-
-// Does one cell match? (The detail panel uses this to mark the cells that made a row match.)
-export function cellMatches(v: unknown, s: Search): boolean {
   const needle = s.text.trim().toLowerCase()
-  if (!needle || v === null || v === undefined) return false
-  const t = String(v).toLowerCase()
-  return s.exact ? t === needle : t.includes(needle)
+  if (!needle) return true
+  const hit = (v: unknown) => {
+    if (v === null || v === undefined) return false
+    const t = String(v).toLowerCase()
+    return s.exact ? t === needle : t.includes(needle)
+  }
+  return s.column ? hit(row[s.column]) : Object.values(row).some(hit)
 }
 
 // ---------- Tuning ----------
