@@ -11,12 +11,11 @@ import { readFile } from './data/reader'
 import { PAGES, type PageId } from './navigation'
 import { CategoryBreakdownPage } from './pages/CategoryBreakdownPage'
 import { ColumnAnalysisPage } from './pages/ColumnAnalysisPage'
+import { DashboardPage } from './pages/DashboardPage'
 import { DataQualityPage } from './pages/DataQualityPage'
 import { DatasetPreviewPage } from './pages/DatasetPreviewPage'
 import { DatasetSummaryPage } from './pages/DatasetSummaryPage'
 import { NumericStatisticsPage } from './pages/NumericStatisticsPage'
-import { OverviewPage } from './pages/OverviewPage'
-import { VisualizationsPage } from './pages/VisualizationsPage'
 
 // A smooth "ease-out" curve used when a new page appears
 const pageEase = [0.22, 1, 0.36, 1] as const
@@ -41,7 +40,7 @@ function App() {
   const busy = useRef(false)
 
   // ---- Navigation state
-  const [activePage, setActivePage] = useState<PageId>('overview')
+  const [activePage, setActivePage] = useState<PageId>('dashboard')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
@@ -57,13 +56,12 @@ function App() {
 
   // Which pages can be opened right now
   const availability: Record<PageId, boolean> = {
-    overview: true,
+    dashboard: hasData,
     'column-analysis': hasData,
     'dataset-summary': hasData,
     'numeric-statistics': analysis.numericProfiles.length > 0,
     'data-quality': hasData,
     'category-breakdown': analysis.categoryProfiles.length > 0,
-    visualizations: hasData,
     'dataset-preview': hasData,
   }
 
@@ -112,21 +110,15 @@ function App() {
         <EmptyState
           title={`${label} is not ready yet`}
           message={lockedMessage(activePage)}
-          actionLabel="Go to Overview"
-          onAction={() => navigateTo('overview')}
+          actionLabel="Go to Dashboard"
+          onAction={() => navigateTo('dashboard')}
         />
       )
     }
 
     switch (activePage) {
-      case 'overview':
-        return (
-          <OverviewPage
-            model={model}
-            availability={availability}
-            onNavigate={navigateTo}
-          />
-        )
+      case 'dashboard':
+        return dataset && plan ? <DashboardPage model={model} dataset={dataset} plan={plan} /> : null
       case 'column-analysis':
         return <ColumnAnalysisPage model={model} />
       case 'dataset-summary':
@@ -137,8 +129,6 @@ function App() {
         return <DataQualityPage model={model} />
       case 'category-breakdown':
         return <CategoryBreakdownPage model={model} />
-      case 'visualizations':
-        return dataset && plan ? <VisualizationsPage dataset={dataset} plan={plan} /> : null
       case 'dataset-preview':
         return <DatasetPreviewPage model={model} />
     }

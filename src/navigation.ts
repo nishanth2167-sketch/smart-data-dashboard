@@ -1,11 +1,10 @@
 export type PageId =
-  | 'overview'
+  | 'dashboard'
   | 'column-analysis'
   | 'dataset-summary'
   | 'numeric-statistics'
   | 'data-quality'
   | 'category-breakdown'
-  | 'visualizations'
   | 'dataset-preview'
 
 export type PageInfo = {
@@ -15,14 +14,13 @@ export type PageInfo = {
   description: string
 }
 
-// The eight pages, in sidebar order.
+// The seven pages, in sidebar order.
 export const PAGES: PageInfo[] = [
-  { id: 'overview', label: 'Overview', icon: '⌂', description: 'Welcome and key metrics' },
+  { id: 'dashboard', label: 'Dashboard', icon: '⌂', description: 'Key numbers and charts' },
   { id: 'column-analysis', label: 'Column analysis', icon: '▦', description: 'Type and meaning of each column' },
   { id: 'dataset-summary', label: 'Dataset summary', icon: '◉', description: 'Size, completeness and a quick health check' },
   { id: 'numeric-statistics', label: 'Numeric statistics', icon: '∑', description: 'Average, range and totals' },
   { id: 'data-quality', label: 'Data quality', icon: '✓', description: 'Missing and unique values per column' },
   { id: 'category-breakdown', label: 'Category breakdown', icon: '▤', description: 'How often each value appears' },
-  { id: 'visualizations', label: 'Visualizations', icon: '▥', description: 'Charts built from your data' },
   { id: 'dataset-preview', label: 'Dataset preview', icon: '▧', description: 'Browse the first rows' },
 ]

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import App from '../src/App'
+
+// ECharts needs a real canvas, which jsdom does not have.
+vi.mock('../src/components/AutoCharts', () => ({ AutoCharts: () => null }))
 
 const csv = readFileSync('demo-datasets/messy_sales.csv', 'utf8')
 const messy = () => new File([csv], 'messy_sales.csv', { type: 'text/csv' })

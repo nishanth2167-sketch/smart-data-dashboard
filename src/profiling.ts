@@ -337,11 +337,3 @@ export function averageByCategory(
     .sort((a, b) => b.average - a.average)
     .slice(0, limit)
 }
-
-// How many charts can we draw for this dataset? (used by the overview card)
-export function countCharts(profiles: ColumnProfile[]): number {
-  const hasCategory = profiles.some((p) => p.basicType === 'Category')
-  const hasNumeric = profiles.some((p) => p.numeric !== null)
-
-  return (hasCategory ? 1 : 0) + (hasNumeric ? 1 : 0) + (hasCategory && hasNumeric ? 1 : 0)
-}
