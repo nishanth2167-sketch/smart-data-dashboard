@@ -9,13 +9,11 @@ import { cleanTable, type CleanedDataset } from './data/cleaning'
 import { planDashboard } from './data/planner'
 import { readFile } from './data/reader'
 import { PAGES, type PageId } from './navigation'
-import { CategoryBreakdownPage } from './pages/CategoryBreakdownPage'
 import { ColumnAnalysisPage } from './pages/ColumnAnalysisPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { DataCleaningPage } from './pages/DataCleaningPage'
 import { DataQualityPage } from './pages/DataQualityPage'
-import { DatasetPreviewPage } from './pages/DatasetPreviewPage'
-import { DatasetSummaryPage } from './pages/DatasetSummaryPage'
-import { NumericStatisticsPage } from './pages/NumericStatisticsPage'
+import { StatisticsPage } from './pages/StatisticsPage'
 
 // A smooth "ease-out" curve used when a new page appears
 const pageEase = [0.22, 1, 0.36, 1] as const
@@ -57,12 +55,10 @@ function App() {
   // Which pages can be opened right now
   const availability: Record<PageId, boolean> = {
     dashboard: hasData,
-    'column-analysis': hasData,
-    'dataset-summary': hasData,
-    'numeric-statistics': analysis.numericProfiles.length > 0,
+    'data-cleaning': hasData,
+    columns: hasData,
     'data-quality': hasData,
-    'category-breakdown': analysis.categoryProfiles.length > 0,
-    'dataset-preview': hasData,
+    statistics: analysis.numericProfiles.length > 0 || analysis.categoryProfiles.length > 0,
   }
 
   const navigateTo = (page: PageId) => {
@@ -97,8 +93,7 @@ function App() {
   // Message shown if someone lands on a page that has nothing to show
   const lockedMessage = (page: PageId): string => {
     if (!hasData) return 'Upload a dataset to see this page.'
-    if (page === 'numeric-statistics') return 'This dataset has no numeric columns.'
-    if (page === 'category-breakdown') return 'This dataset has no category columns.'
+    if (page === 'statistics') return 'This dataset has no numeric or category columns.'
     return 'This page is not available for the current dataset.'
   }
 
@@ -119,18 +114,14 @@ function App() {
     switch (activePage) {
       case 'dashboard':
         return dataset && plan ? <DashboardPage model={model} dataset={dataset} plan={plan} /> : null
-      case 'column-analysis':
+      case 'data-cleaning':
+        return dataset ? <DataCleaningPage dataset={dataset} /> : null
+      case 'columns':
         return <ColumnAnalysisPage model={model} />
-      case 'dataset-summary':
-        return <DatasetSummaryPage model={model} />
-      case 'numeric-statistics':
-        return <NumericStatisticsPage model={model} />
       case 'data-quality':
         return <DataQualityPage model={model} />
-      case 'category-breakdown':
-        return <CategoryBreakdownPage model={model} />
-      case 'dataset-preview':
-        return <DatasetPreviewPage model={model} />
+      case 'statistics':
+        return <StatisticsPage model={model} />
     }
   }
 

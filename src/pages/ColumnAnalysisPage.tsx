@@ -6,7 +6,7 @@ export function ColumnAnalysisPage({ model }: { model: DashboardModel }) {
   return (
     <>
       <PageHeader
-        title="Column analysis"
+        title="Columns"
         subtitle="Understanding the type and meaning of your data."
       />
 

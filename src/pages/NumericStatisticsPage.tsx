@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { AnimatedNumber } from '../components/AnimatedNumber'
-import { PageHeader } from '../components/PageHeader'
+import { SectionHeader } from '../components/PageHeader'
 import { StaggerGroup, StaggerItem } from '../components/Reveal'
 import type { DashboardModel } from '../analysis'
 import { formatNumber } from '../profiling'
@@ -8,10 +8,7 @@ import { formatNumber } from '../profiling'
 export function NumericStatisticsPage({ model }: { model: DashboardModel }) {
   return (
     <>
-      <PageHeader
-        title="Numeric statistics"
-        subtitle="Average, range and total for every numeric column."
-      />
+      <SectionHeader title="Numbers" subtitle="Average, range and total for every numeric column." />
 
       <StaggerGroup className="numeric-grid">
         {model.numericProfiles.map((profile) => {

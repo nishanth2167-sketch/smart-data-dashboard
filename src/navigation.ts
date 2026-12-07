@@ -1,11 +1,9 @@
 export type PageId =
   | 'dashboard'
-  | 'column-analysis'
-  | 'dataset-summary'
-  | 'numeric-statistics'
+  | 'data-cleaning'
+  | 'columns'
   | 'data-quality'
-  | 'category-breakdown'
-  | 'dataset-preview'
+  | 'statistics'
 
 export type PageInfo = {
   id: PageId
@@ -14,13 +12,11 @@ export type PageInfo = {
   description: string
 }
 
-// The seven pages, in sidebar order.
+// The five pages, in sidebar order.
 export const PAGES: PageInfo[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '⌂', description: 'Key numbers and charts' },
-  { id: 'column-analysis', label: 'Column analysis', icon: '▦', description: 'Type and meaning of each column' },
-  { id: 'dataset-summary', label: 'Dataset summary', icon: '◉', description: 'Size, completeness and a quick health check' },
-  { id: 'numeric-statistics', label: 'Numeric statistics', icon: '∑', description: 'Average, range and totals' },
-  { id: 'data-quality', label: 'Data quality', icon: '✓', description: 'Missing and unique values per column' },
-  { id: 'category-breakdown', label: 'Category breakdown', icon: '▤', description: 'How often each value appears' },
-  { id: 'dataset-preview', label: 'Dataset preview', icon: '▧', description: 'Browse the first rows' },
+  { id: 'data-cleaning', label: 'Data Cleaning', icon: '✦', description: 'What was fixed, raw vs cleaned' },
+  { id: 'columns', label: 'Columns', icon: '▦', description: 'Type and meaning of each column' },
+  { id: 'data-quality', label: 'Data Quality', icon: '✓', description: 'Completeness, missing and unique values' },
+  { id: 'statistics', label: 'Statistics', icon: '∑', description: 'Averages, ranges and common values' },
 ]

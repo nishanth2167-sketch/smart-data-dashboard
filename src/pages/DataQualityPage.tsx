@@ -1,15 +1,20 @@
 import { motion } from 'motion/react'
-import { PageHeader } from '../components/PageHeader'
+import { PageHeader, SectionHeader } from '../components/PageHeader'
 import type { DashboardModel } from '../analysis'
 import { completenessLevel, formatNumber } from '../profiling'
+import { DatasetSummaryPage } from './DatasetSummaryPage'
 
 export function DataQualityPage({ model }: { model: DashboardModel }) {
   return (
     <>
       <PageHeader
         title="Data quality"
-        subtitle="Filled cells, missing cells and unique values per column."
+        subtitle="How complete the data is, overall and column by column."
       />
+
+      <DatasetSummaryPage model={model} />
+
+      <SectionHeader title="Column by column" subtitle="Filled cells, missing cells and unique values." />
 
       <section className="data-preview">
         <div className="table-container">
