@@ -1831,7 +1831,9 @@ html {
 
 .sidebar { background: #f7f7f8; padding: 16px 8px; gap: 24px; border-color: #ececee; }
 .brand { display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 14px; }
-.brand-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #3d5bd9; color: white; font-size: 12px; }
+.brand { font-weight: 400; }
+.brand-flow { font-weight: 500; }
+.brand-mark { flex: none; margin: -3px 0; }
 .sidebar-nav { gap: 2px; }
 .nav-link { min-height: 34px; border: 0; background: transparent; font-size: 13px; gap: 8px; }
 .nav-active-bg { background: white; box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08); border-radius: 8px; }
