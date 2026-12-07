@@ -10,7 +10,7 @@ import {
 import { SVGRenderer } from 'echarts/renderers'
 import { optionFor } from '../src/components/chartOptions'
 import { cleanTable, type Cell } from '../src/data/cleaning'
-import { filterRows, planDashboard, type ChartSpec } from '../src/data/planner'
+import { filterRows, planDashboard, refreshKpis, type ChartSpec } from '../src/data/planner'
 import { presetRange } from '../src/data/periods'
 import { tableFromText } from '../src/data/reader'
 
@@ -90,5 +90,18 @@ describe('search and periods', () => {
     expect(presetRange('fy', '2024-06-14')).toEqual({ from: '2024-04-01', to: '2025-03-31' })
     expect(presetRange('fy', '2024-02-10')).toEqual({ from: '2023-04-01', to: '2024-03-31' })
     expect(presetRange('lastfy', '2024-06-14')).toEqual({ from: '2023-04-01', to: '2024-03-31' })
+  })
+})
+
+describe('refreshKpis', () => {
+  const plan = planDashboard(pnl)
+  it('works the cards out again for the rows that are left', () => {
+    const rows = filterRows(pnl.rows, { date: plan.timeline, from: '2023-01-01', to: '2023-03-31' })
+    const out = refreshKpis(plan.kpis, rows, plan.timeline)
+    expect(out.map((k) => k.id)).toEqual(plan.kpis.map((k) => k.id))
+    expect(out[0].value).toBe(rows.length) // Records
+    const revenue = out.find((k) => k.id === 'kpi-Revenue')!
+    expect(revenue.value).toBe(rows.reduce((s, r) => s + Number(r['Revenue']), 0))
+    expect(revenue.value).toBeLessThan(plan.kpis.find((k) => k.id === 'kpi-Revenue')!.value)
   })
 })

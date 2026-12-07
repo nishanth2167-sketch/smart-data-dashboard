@@ -34,6 +34,7 @@ export type Kpi = {
   detail?: string
   change?: number // % change of the last whole period against the one before
   changeLabel?: string // e.g. "vs 2024-11"
+  measure?: MeasureRef // what the card adds up, so it can be worked out again for filtered rows
 }
 
 export type ChartKind =
@@ -1106,6 +1107,7 @@ function buildKpis(a: Analysis): Kpi[] {
       value: total(m.values, m.ref.agg),
       format: m.ref.format,
       currency: m.ref.currency,
+      measure: m.ref,
       detail: present < rows.length ? `${rows.length - present} missing values` : undefined,
       ...change(m.values, m.ref.agg),
     })
@@ -1159,6 +1161,36 @@ export function filterRows(rows: Row[], f: RowFilter): Row[] {
       if (k === null || !keep.has(k)) return false
     }
     return true
+  })
+}
+
+// Works the KPI cards out again for the filtered rows. The cards stay the same; only the numbers
+// (and the period the change badge compares) follow the rows. `date` is plan.timeline.
+export function refreshKpis(kpis: Kpi[], rows: Row[], date?: string): Kpi[] {
+  let tl: Timeline | null = null
+  if (date) {
+    const days = daysOf(rows, date).filter((d): d is string => d !== null).sort()
+    if (days.length > 1 && days[0] !== days[days.length - 1]) {
+      tl = timeline(rows, date, periodFor((Date.parse(days[days.length - 1]) - Date.parse(days[0])) / DAY))
+    }
+  }
+  const [prev, cur] = tl && tl.whole.length >= 2 ? tl.whole.slice(-2) : []
+  const change = (values: (number | null)[] | null, agg: Agg) => {
+    if (!tl || !prev) return {}
+    const c = pctChange(group(tl.keys, values, agg).get(prev) ?? 0, group(tl.keys, values, agg).get(cur) ?? 0)
+    return c === null ? {} : { change: c, changeLabel: `vs ${prev}` }
+  }
+  return kpis.map((k) => {
+    const { change: _c, changeLabel: _l, detail: _d, ...rest } = k
+    if (!k.measure) return { ...rest, value: rows.length, ...change(null, 'count') }
+    const values = numbers(rows, k.measure.name)
+    const present = values.filter((v) => v !== null).length
+    return {
+      ...rest,
+      value: total(values, k.measure.agg),
+      detail: present < rows.length ? `${rows.length - present} missing values` : undefined,
+      ...change(values, k.measure.agg),
+    }
   })
 }
 

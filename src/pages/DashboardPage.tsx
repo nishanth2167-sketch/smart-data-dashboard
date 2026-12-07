@@ -1,11 +1,12 @@
 // The main page: headline numbers, then every chart the planner chose, then a data health card.
 
+import { useMemo } from 'react'
 import { AnimatedNumber } from '../components/AnimatedNumber'
 import { AutoCharts } from '../components/AutoCharts'
 import { CompletenessRing } from '../components/CompletenessRing'
 import type { DashboardModel } from '../analysis'
 import type { CleanedDataset } from '../data/cleaning'
-import { formatValue, type DashboardPlan, type Kpi } from '../data/planner'
+import { filterRows, formatValue, refreshKpis, type DashboardPlan, type Kpi } from '../data/planner'
 
 // One headline number, with a badge for the change against the previous whole period.
 function KpiCard({ kpi }: { kpi: Kpi }) {
@@ -88,6 +89,12 @@ type DashboardPageProps = {
 }
 
 export function DashboardPage({ model, dataset, plan, period, search }: DashboardPageProps) {
+  // The cards follow the period and search from the top bar. (Region chips only affect the charts.)
+  const kpis = useMemo(() => {
+    const rows = filterRows(dataset.rows, { date: plan.timeline, from: period.from, to: period.to, search })
+    return rows === dataset.rows ? plan.kpis : refreshKpis(plan.kpis, rows, plan.timeline)
+  }, [dataset, plan, period.from, period.to, search])
+
   return (
     <>
       <header className="page-header">
@@ -98,7 +105,7 @@ export function DashboardPage({ model, dataset, plan, period, search }: Dashboar
       </header>
 
       <div className="kpi-grid">
-        {plan.kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
+        {kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
       </div>
 
       <AutoCharts dataset={dataset} plan={plan} period={period} search={search} />
