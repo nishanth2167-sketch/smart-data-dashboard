@@ -91,6 +91,7 @@ function tableFromSheet(sheet: XLSX.WorkSheet): { matrix: Cell[][]; merged: numb
   // Merged cells: copy the top-left value into the rest
   let merged = 0
   for (const m of sheet['!merges'] ?? []) {
+    if (m.e.r === m.s.r) continue // a merge on one row is a title banner, not a value to spread
     const top = matrix[m.s.r - range.s.r]?.[m.s.c - range.s.c]
     if (top === null || top === undefined) continue
     for (let r = m.s.r; r <= m.e.r; r++) {

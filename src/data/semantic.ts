@@ -47,6 +47,7 @@ const MONEY_WORDS = [
   'payment', 'pay', 'balance', 'fare', 'rent', 'tax', 'discount', 'mrp',
   'turnover', 'earnings', 'bill', 'charge', 'charges',
 ]
+const DURATION_WORDS = ['days', 'day', 'hours', 'weeks', 'months', 'duration', 'tenure']
 const PERCENT_WORDS = ['percent', 'percentage', 'pct', 'ratio', 'share']
 const QUANTITY_WORDS = [
   'quantity', 'qty', 'units', 'count', 'stock', 'inventory', 'orders',
@@ -87,6 +88,7 @@ export function detectSemanticType(
 
   if (kind === 'Number') {
     if (hints.percent || has(tokens, PERCENT_WORDS)) return 'Percentage'
+    if (!hints.currency && has(tokens, DURATION_WORDS)) return 'Duration'
     if (hints.currency || has(tokens, MONEY_WORDS)) return 'Money'
     if (has(tokens, ['age'])) return 'Age'
     if (has(tokens, QUANTITY_WORDS)) return 'Quantity'

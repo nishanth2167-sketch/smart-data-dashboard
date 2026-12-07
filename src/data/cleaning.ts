@@ -155,6 +155,9 @@ function findHeaderRow(rows: Cell[][]): { index: number; hasHeader: boolean } {
 
     const cells = scan[i].filter((c) => !isBlank(c))
     const texts = cells.map((c) => normalizeText(asText(c)))
+
+    // The same text in every cell is a repeated title, not column names
+    if (texts.length > 1 && new Set(texts.map((t) => t.toLowerCase())).size === 1) continue
     const textual = cells.filter(
       (c) => typeof c === 'string' && parseNumber(c) === null
     ).length
@@ -591,7 +594,7 @@ function inferColumn(
       if (currencyTop) notes.push(`Currency: ${currencyTop[0]}`)
 
       // 1, 2, 3, 4 ... in order is a row number
-      const nums = present.map((i) => parsed[i]!.value)
+      const nums = present.filter((i) => parsed[i]).map((i) => parsed[i]!.value)
       if (nums.length >= 5 && nums.every(Number.isInteger)) {
         let steps = 0
         for (let k = 1; k < nums.length; k++) if (nums[k] - nums[k - 1] === 1) steps += 1
