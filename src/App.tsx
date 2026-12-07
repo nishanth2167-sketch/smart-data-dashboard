@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import './App.css'
-import { EmptyState } from './components/EmptyState'
 import { Sidebar } from './components/Sidebar'
 import { TopFilters } from './components/TopFilters'
 import { DropOverlay, UploadButton, WelcomeScreen } from './components/Upload'
@@ -11,11 +10,8 @@ import { ALL_TIME, periodRange, type Period } from './data/periods'
 import { planDashboard, type Search } from './data/planner'
 import { readFile } from './data/reader'
 import { PAGES, type PageId } from './navigation'
-import { ColumnAnalysisPage } from './pages/ColumnAnalysisPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { DataCleaningPage } from './pages/DataCleaningPage'
-import { DataQualityPage } from './pages/DataQualityPage'
-import { StatisticsPage } from './pages/StatisticsPage'
+import { DataPage } from './pages/DataPage'
 
 // A smooth "ease-out" curve used when a new page appears
 const pageEase = [0.22, 1, 0.36, 1] as const
@@ -72,14 +68,8 @@ function App() {
 
   const hasData = data.length > 0
 
-  // Which pages can be opened right now
-  const availability: Record<PageId, boolean> = {
-    dashboard: hasData,
-    'data-cleaning': hasData,
-    columns: hasData,
-    'data-quality': hasData,
-    statistics: analysis.numericProfiles.length > 0 || analysis.categoryProfiles.length > 0,
-  }
+  // Pages are locked until a file is loaded
+  const availability: Record<PageId, boolean> = { dashboard: hasData, data: hasData }
 
   const navigateTo = (page: PageId) => {
     setMobileNavOpen(false)
@@ -112,39 +102,11 @@ function App() {
     }
   }, [])
 
-  // Message shown if someone lands on a page that has nothing to show
-  const lockedMessage = (page: PageId): string => {
-    if (!hasData) return 'Upload a dataset to see this page.'
-    if (page === 'statistics') return 'This dataset has no numeric or category columns.'
-    return 'This page is not available for the current dataset.'
-  }
-
   const renderPage = () => {
-    if (!availability[activePage]) {
-      const label = PAGES.find((page) => page.id === activePage)?.label ?? 'This page'
-
-      return (
-        <EmptyState
-          title={`${label} is not ready yet`}
-          message={lockedMessage(activePage)}
-          actionLabel="Go to Dashboard"
-          onAction={() => navigateTo('dashboard')}
-        />
-      )
-    }
-
-    switch (activePage) {
-      case 'dashboard':
-        return dataset && plan ? <DashboardPage model={model} dataset={dataset} plan={plan} period={range} search={search} dates={bounds} onClearFilters={() => { setPeriod(ALL_TIME); setSearch({ text: '' }) }} onNavigate={navigateTo} /> : null
-      case 'data-cleaning':
-        return dataset ? <DataCleaningPage dataset={dataset} /> : null
-      case 'columns':
-        return <ColumnAnalysisPage model={model} />
-      case 'data-quality':
-        return <DataQualityPage model={model} />
-      case 'statistics':
-        return <StatisticsPage model={model} />
-    }
+    if (!dataset || !plan) return null
+    return activePage === 'data'
+      ? <DataPage model={model} dataset={dataset} />
+      : <DashboardPage model={model} dataset={dataset} plan={plan} period={range} search={search} dates={bounds} onClearFilters={() => { setPeriod(ALL_TIME); setSearch({ text: '' }) }} />
   }
 
   return (

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { analyseDataset } from '../src/analysis'
@@ -9,7 +10,7 @@ import { tableFromText } from '../src/data/reader'
 import { DashboardPage } from '../src/pages/DashboardPage'
 
 // ECharts needs a real canvas, which jsdom does not have.
-vi.mock('../src/components/AutoCharts', () => ({ AutoCharts: () => <div>charts</div> }))
+vi.mock('../src/components/AutoCharts', () => ({ AutoCharts: ({ children }: { children: ReactNode }) => <><div>charts</div>{children}</> }))
 globalThis.IntersectionObserver = class {
   observe() {}
   unobserve() {}
@@ -24,29 +25,20 @@ const model = { data: dataset.rows, fileName: 'messy_sales.csv', ...analyseDatas
 
 describe('DashboardPage', () => {
   beforeEach(() => {
-    render(<DashboardPage model={model} dataset={dataset} plan={plan} period={{}} search={{ text: '' }} />)
+    render(<DashboardPage model={model} dataset={dataset} plan={plan} period={{}} search={{ text: '' }} dates={{ min: '2024-01-01', max: '2024-12-31' }} onClearFilters={() => {}} />)
   })
 
-  it('shows the file, 4 KPI cards and the charts', () => {
-    expect(screen.getByText('messy_sales.csv')).toBeTruthy()
-    expect(screen.getByText('320 rows × 10 columns')).toBeTruthy()
-    expect(document.querySelectorAll('.kpi-card')).toHaveLength(4)
+  it('shows the file, its dates and completeness, 3 KPI cards and the charts', () => {
+    expect(screen.getByText('messy_sales.csv').closest('p')?.textContent).toContain('320 rows · Jan 2024 – Dec 2024')
+    expect(screen.getByRole('button', { name: /% complete/ })).toBeTruthy()
+    expect(document.querySelectorAll('.kpi-card')).toHaveLength(3)
     expect(screen.getByText('charts')).toBeTruthy()
   })
 
-  it('gives each KPI a green or red change badge', () => {
+  it('names the periods each change compares', () => {
     const amount = screen.getByText('Total Amount').closest('.kpi-card') as HTMLElement
     expect(within(amount).getByText(/^₹22\.3M$/)).toBeTruthy()
-    const badge = amount.querySelector('.kpi-badge') as HTMLElement
-    expect(badge.className).toContain('up') // Amount rose from 2024-11 to 2024-12
-    expect(badge.textContent).toBe('+71%')
-    expect(within(amount).getByText('vs 2024-11 · 20 missing values')).toBeTruthy()
-  })
-
-  it('ends with a data health card from the cleaning report', () => {
-    const health = screen.getByRole('region', { name: 'Data health' })
-    expect(within(health).getByText('Cells fixed')).toBeTruthy()
-    expect(within(health).getByText('Rows kept').nextSibling?.textContent).toBe(String(dataset.report.rowsKept))
-    expect(within(health).getByText('Rows removed').nextSibling?.textContent).toBe(String(dataset.report.rowsRead - dataset.report.rowsKept))
+    expect(amount.querySelector('.kpi-badge')?.textContent).toBe('+71%')
+    expect(within(amount).getByText('Dec 2024 vs Nov 2024 · 20 missing values')).toBeTruthy()
   })
 })

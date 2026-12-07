@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import * as echarts from 'echarts/core'
 import {
-  BarChart, CandlestickChart, GaugeChart, HeatmapChart, LineChart, PieChart, RadarChart, ScatterChart,
+  BarChart, GaugeChart, HeatmapChart, LineChart, PieChart, ScatterChart,
 } from 'echarts/charts'
 import {
-  DataZoomComponent, GridComponent, LegendComponent, RadarComponent, TooltipComponent, VisualMapComponent,
+  DataZoomComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent,
 } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import { optionFor } from '../src/components/chartOptions'
@@ -15,8 +15,8 @@ import { monthsOf, periodLabel, periodRange, presetRange, yearLabel, yearsBetwee
 import { tableFromText } from '../src/data/reader'
 
 echarts.use([
-  LineChart, BarChart, PieChart, ScatterChart, HeatmapChart, RadarChart, CandlestickChart, GaugeChart,
-  TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, RadarComponent, VisualMapComponent,
+  LineChart, BarChart, PieChart, ScatterChart, HeatmapChart, GaugeChart,
+  TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, VisualMapComponent,
   SVGRenderer,
 ])
 
@@ -35,12 +35,15 @@ const pnl = fromRows(
   })
 )
 
-const charts = [messy, pnl].flatMap((d) => planDashboard(d).sections.flatMap((s) => s.charts))
+const charts = [messy, pnl].flatMap((d) => {
+  const plan = planDashboard(d)
+  return [...plan.featured, ...plan.sections.flatMap((s) => s.charts)]
+})
 
 describe('chart options', () => {
   it('covers most chart kinds across the sample data', () => {
     const kinds = new Set(charts.map((c) => c.kind))
-    expect(kinds.size).toBeGreaterThanOrEqual(10)
+    expect(kinds.size).toBeGreaterThanOrEqual(8)
   })
 
   it.each(charts.map((c) => [c.id, c] as [string, ChartSpec]))('%s renders in ECharts', (_, spec) => {
@@ -124,10 +127,10 @@ describe('search and periods', () => {
 describe('refreshKpis', () => {
   const plan = planDashboard(pnl)
   it('works the cards out again for the rows that are left', () => {
-    const rows = filterRows(pnl.rows, { date: plan.timeline, from: '2023-01-01', to: '2023-03-31' })
-    const out = refreshKpis(plan.kpis, rows, plan.timeline)
+    const filter = { date: plan.timeline, from: '2023-01-01', to: '2023-03-31' }
+    const rows = filterRows(pnl.rows, filter)
+    const out = refreshKpis(plan.kpis, pnl.rows, filter)
     expect(out.map((k) => k.id)).toEqual(plan.kpis.map((k) => k.id))
-    expect(out[0].value).toBe(rows.length) // Records
     const revenue = out.find((k) => k.id === 'kpi-Revenue')!
     expect(revenue.value).toBe(rows.reduce((s, r) => s + Number(r['Revenue']), 0))
     expect(revenue.value).toBeLessThan(plan.kpis.find((k) => k.id === 'kpi-Revenue')!.value)

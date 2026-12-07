@@ -5,7 +5,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import App from '../src/App'
 import { cleanTable } from '../src/data/cleaning'
 import { tableFromText } from '../src/data/reader'
-import { DataCleaningPage } from '../src/pages/DataCleaningPage'
+import { analyseDataset } from '../src/analysis'
+import { DataHealthPanel } from '../src/components/DataHealthPanel'
 
 // ECharts needs a real canvas, which jsdom does not have.
 vi.mock('../src/components/AutoCharts', () => ({ AutoCharts: () => null }))
@@ -20,9 +21,26 @@ afterEach(cleanup)
 const csv = readFileSync('demo-datasets/messy_sales.csv', 'utf8')
 const dataset = cleanTable(tableFromText(csv), 'messy_sales.csv')
 
-describe('DataCleaningPage', () => {
-  it('shows the first rows raw and cleaned, side by side in two tables', () => {
-    render(<DataCleaningPage dataset={dataset} />)
+// jsdom has no modal dialogs.
+HTMLDialogElement.prototype.showModal = function () { this.open = true }
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}
+
+const model = { data: dataset.rows, fileName: 'messy_sales.csv', ...analyseDataset(dataset.rows) }
+const upload = async () => {
+  const view = render(<App />)
+  fireEvent.change(view.container.querySelector('input[type=file]') as HTMLInputElement, { target: { files: [new File([csv], 'messy_sales.csv')] } })
+  await screen.findByText('messy_sales.csv')
+  return view
+}
+
+describe('DataHealthPanel', () => {
+  const open = (onClose = () => {}) => render(<DataHealthPanel model={model} dataset={dataset} onClose={onClose} />)
+
+  it('shows the first rows raw and cleaned, in two tables', () => {
+    open()
     const raw = screen.getByRole('region', { name: 'Raw (as uploaded)' })
     const cleaned = screen.getByRole('region', { name: 'Cleaned' })
     expect(within(raw).getByText('14 Jun 2024')).toBeTruthy() // the file's own date format
@@ -32,30 +50,63 @@ describe('DataCleaningPage', () => {
     expect(within(raw).queryByText('2024-06-14')).toBeNull()
   })
 
-  it('lists every cleaning step', () => {
-    render(<DataCleaningPage dataset={dataset} />)
+  it('lists every cleaning step and the quality of each column', () => {
+    open()
     const steps = screen.getByRole('region', { name: 'Cleaning steps' })
     expect(steps.querySelectorAll('li')).toHaveLength(dataset.report.steps.length)
     expect(within(steps).getByText(/Unrealistic values/)).toBeTruthy()
+    const quality = screen.getByRole('region', { name: 'Column by column' })
+    expect(quality.querySelectorAll('tbody tr')).toHaveLength(dataset.columns.length)
+    expect(screen.getByText('Missing values')).toBeTruthy()
+  })
+
+  it('closes with Esc and with the close button', () => {
+    const onClose = vi.fn()
+    open(onClose)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    cleanup()
+    open(onClose)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps Tab inside the panel', () => {
+    open()
+    const dialog = screen.getByRole('dialog')
+    const items = dialog.querySelectorAll<HTMLElement>('button, [tabindex="0"]')
+    const first = items[0], last = items[items.length - 1]
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
   })
 })
 
 describe('navigation', () => {
-  it('has five tabs, and Data Quality includes the summary', async () => {
-    const { container } = render(<App />)
-    const input = container.querySelector('input[type=file]') as HTMLInputElement
-    fireEvent.change(input, { target: { files: [new File([csv], 'messy_sales.csv')] } })
-    await screen.findByText('messy_sales.csv')
-
+  it('has two pages, and the Data page has three tabs', async () => {
+    await upload()
     const nav = screen.getByRole('navigation')
-    expect(within(nav).getAllByRole('button').map((b) => b.querySelector('.nav-label')?.textContent)).toEqual(
-      ['Dashboard', 'Data Cleaning', 'Columns', 'Data Quality', 'Statistics'])
+    expect(within(nav).getAllByRole('button').map((b) => b.querySelector('.nav-label')?.textContent)).toEqual(['Dashboard', 'Data'])
 
-    fireEvent.click(within(nav).getByText('Data Quality'))
-    expect(await screen.findByText('Missing values')).toBeTruthy() // from the merged summary
-    fireEvent.click(within(nav).getByText('Statistics'))
-    expect(await screen.findByText('Numbers')).toBeTruthy()
+    fireEvent.click(within(nav).getByText('Data'))
+    const tabs = await screen.findAllByRole('tab')
+    expect(tabs.map((t) => t.textContent)).toEqual(['Preview', 'Columns', 'Statistics'])
+    expect(screen.getByRole('region', { name: /^First 50 of/ })).toBeTruthy()
+    fireEvent.click(tabs[1])
+    expect(screen.getAllByText(/^Basic type:/)).toHaveLength(dataset.columns.length)
+    fireEvent.keyDown(tabs[1], { key: 'ArrowRight' })
+    expect(screen.getByText('Numbers')).toBeTruthy()
     expect(screen.getByText('Categories')).toBeTruthy()
+  })
+
+  it('opens Data health from the completeness chip and closes it again', async () => {
+    await upload()
+    expect(screen.queryByRole('dialog', { name: 'Data health' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /% complete/ }))
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Data health' }), { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Data health' })).toBeNull()
   })
 })
 
@@ -79,8 +130,8 @@ describe('top bar filters', () => {
     expect(screen.getByRole('button', { name: 'Exact' })).toBeTruthy()
     expect(screen.getByLabelText('Search rows')).toBeTruthy()
 
-    fireEvent.click(within(screen.getByRole('navigation')).getByText('Columns'))
-    await screen.findByText(/Type and meaning/i).catch(() => null)
+    fireEvent.click(within(screen.getByRole('navigation')).getByText('Data'))
+    await screen.findByRole('tablist')
     expect(screen.queryByLabelText('Search rows')).toBeNull()
   })
 })

@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from 'react'
 import { AutoCharts, type Chips } from '../components/AutoCharts'
+import { DataHealthPanel } from '../components/DataHealthPanel'
 import type { DashboardModel } from '../analysis'
 import type { CleanedDataset } from '../data/cleaning'
 import { monthLabel } from '../data/periods'
-import type { PageId } from '../navigation'
 import { changeTone, formatValue, refreshKpis, type Search, type DashboardPlan, type Kpi } from '../data/planner'
 
 // One headline number, with a badge for the change against the previous whole period.
@@ -37,11 +37,11 @@ type DashboardPageProps = {
   search: Search
   dates: { min: string; max: string } // first and last day in the file, empty without dates
   onClearFilters: () => void // the top-bar search and period
-  onNavigate: (page: PageId) => void
 }
 
-export function DashboardPage({ model, dataset, plan, period, search, dates, onClearFilters, onNavigate }: DashboardPageProps) {
+export function DashboardPage({ model, dataset, plan, period, search, dates, onClearFilters }: DashboardPageProps) {
   const [chips, setChips] = useState<Chips>({})
+  const [healthOpen, setHealthOpen] = useState(false)
   // One filter (top-bar period and search, plus the chips) for the cards and the charts.
   const filter = useMemo(
     () => ({ ...chips, search, date: plan.timeline, from: period.from, to: period.to }),
@@ -64,15 +64,15 @@ export function DashboardPage({ model, dataset, plan, period, search, dates, onC
         <h1>Dashboard</h1>
         <p>
           <strong>{model.fileName}</strong> · {dataset.rows.length.toLocaleString('en-US')} rows{span && ` · ${span}`} ·{' '}
-          <button type="button" className="link-button" onClick={() => onNavigate('data-quality')}>
+          <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setHealthOpen(true)}>
             <span className={`dot${complete < 90 ? ' warn' : ''}`} aria-hidden="true" />
-            {complete}% complete
+            {complete}% complete <span aria-hidden="true">›</span>
           </button>
         </p>
         {warningCount > 0 && (
           <p className="header-warning">
             {warningCount} data {warningCount === 1 ? 'warning' : 'warnings'} ·{' '}
-            <button type="button" className="link-button" onClick={() => onNavigate('data-cleaning')}>Review in Data Cleaning</button>
+            <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setHealthOpen(true)}>Review warnings</button>
           </p>
         )}
       </header>
@@ -82,6 +82,8 @@ export function DashboardPage({ model, dataset, plan, period, search, dates, onC
           {kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
         </div>
       </AutoCharts>
+
+      {healthOpen && <DataHealthPanel model={model} dataset={dataset} onClose={() => setHealthOpen(false)} />}
     </>
   )
 }

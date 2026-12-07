@@ -64,12 +64,12 @@ describe('uploading', () => {
     fireEvent.drop(document.body, two)
     expect(overlay()).toBeNull()
     expect(await screen.findByText('messy_sales.csv')).toBeTruthy()
-    expect(screen.getByText(/^320 rows/)).toBeTruthy() // cleaned row count
+    expect(screen.getByText(/(^|[^0-9])320 rows/)).toBeTruthy() // cleaned row count
     expect(screen.queryByText('ignored.csv')).toBeNull()
 
     fireEvent.drop(window, drag(new File(['City,Sales\nPune,10\nDelhi,20\nPune,30'], 'new.csv')))
     expect(await screen.findByText('new.csv')).toBeTruthy()
-    expect(screen.getByText(/^3 rows/)).toBeTruthy()
+    expect(screen.getByText(/(^|[^0-9])3 rows/)).toBeTruthy()
     expect(screen.queryByText('messy_sales.csv')).toBeNull()
   })
 
@@ -78,7 +78,7 @@ describe('uploading', () => {
     const input = container.querySelector('input[type=file]') as HTMLInputElement
     expect(input.accept).toBe('.csv,.tsv,.txt,.xlsx,.xls')
     fireEvent.change(input, { target: { files: [messy()] } })
-    expect(await screen.findByText(/^320 rows/)).toBeTruthy()
+    expect(await screen.findByText(/(^|[^0-9])320 rows/)).toBeTruthy()
     fireEvent.drop(window, drag(new File(['x'], 'photo.png')))
     expect((await screen.findByRole('alert')).textContent).toMatch(/Could not load photo\.png\. Unsupported file type/)
     expect(screen.getByText('messy_sales.csv')).toBeTruthy()
