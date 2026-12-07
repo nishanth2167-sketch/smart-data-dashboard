@@ -158,10 +158,11 @@ function App() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
         >
-          <h2>Data<span>Flow</span></h2>
+          <h2>Dataflow</h2>
           <div className="topbar-actions">
             {hasData && activePage === 'dashboard' && (
               <TopFilters
+                dataset={dataset!}
                 hasDates={!!bounds.max}
                 period={period}
                 onPeriod={setPeriod}

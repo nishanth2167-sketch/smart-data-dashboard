@@ -1,11 +1,15 @@
-// The top-bar controls: a period picker (presets or a custom range) and a search box.
-// App owns the state; the charts just receive the resulting range and search text.
+// The top-bar controls: a search box that lists the matching rows as you type, and a period
+// picker. App owns the state; the charts and cards receive the resulting range and search text.
 
+import { useMemo, useState } from 'react'
 import { PRESETS, type Preset } from '../data/periods'
+import type { CleanedDataset } from '../data/cleaning'
+import { Icon } from './Icon'
 
 export type Period = { preset: Preset; from?: string; to?: string }
 
 type Props = {
+  dataset: CleanedDataset
   hasDates: boolean // the picker is hidden when the file has no date column
   period: Period
   onPeriod: (p: Period) => void
@@ -15,11 +19,70 @@ type Props = {
   max?: string
 }
 
-export function TopFilters({ hasDates, period, onPeriod, search, onSearch, min, max }: Props) {
+const SHOWN = 8 // rows listed under the search box
+const CELLS = 4 // columns shown for each listed row
+
+export function TopFilters({ dataset, hasDates, period, onPeriod, search, onSearch, min, max }: Props) {
+  const [focused, setFocused] = useState(false)
+
+  // The first few rows with the text in any cell. The scan stops as soon as it has enough.
+  const found = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    if (!needle) return []
+    const out: typeof dataset.rows = []
+    for (const row of dataset.rows) {
+      if (Object.values(row).some((v) => v !== null && String(v).toLowerCase().includes(needle))) out.push(row)
+      if (out.length === SHOWN) break
+    }
+    return out
+  }, [dataset, search])
+
   return (
     <div className="top-filters">
+      <div className="search-box">
+        <Icon name="search" />
+        <input
+          type="search"
+          aria-label="Search rows"
+          placeholder="Search rows, e.g. a name, region or amount"
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+        />
+        {search && (
+          <button type="button" className="search-clear" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={() => onSearch('')}>
+            <Icon name="close" size={14} />
+          </button>
+        )}
+        {focused && search.trim() && (
+          <div className="search-results" role="listbox" aria-label="Matching rows">
+            {found.length === 0 ? (
+              <p className="search-empty">No rows contain “{search.trim()}”</p>
+            ) : (
+              <>
+                {found.map((row, i) => (
+                  <div key={i} className="search-row" role="option" aria-selected={false}>
+                    {dataset.columns.slice(0, CELLS).map((c) => (
+                      <span key={c.name}>
+                        <small>{c.name}</small>
+                        {String(row[c.name] ?? '–')}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+                <p className="search-foot">
+                  Showing the first {found.length}. Charts and cards below are filtered to every match.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
       {hasDates && (
-        <>
+        <div className="period-box">
+          <Icon name="calendar" />
           <select
             aria-label="Period"
             value={period.preset}
@@ -29,34 +92,15 @@ export function TopFilters({ hasDates, period, onPeriod, search, onSearch, min, 
           </select>
           {period.preset === 'custom' && (
             <>
-              <input
-                type="date"
-                aria-label="From"
-                min={min}
-                max={max}
-                value={period.from ?? ''}
-                onChange={(e) => onPeriod({ ...period, from: e.target.value || undefined })}
-              />
+              <input type="date" aria-label="From" min={min} max={max} value={period.from ?? ''}
+                onChange={(e) => onPeriod({ ...period, from: e.target.value || undefined })} />
               <span>to</span>
-              <input
-                type="date"
-                aria-label="To"
-                min={min}
-                max={max}
-                value={period.to ?? ''}
-                onChange={(e) => onPeriod({ ...period, to: e.target.value || undefined })}
-              />
+              <input type="date" aria-label="To" min={min} max={max} value={period.to ?? ''}
+                onChange={(e) => onPeriod({ ...period, to: e.target.value || undefined })} />
             </>
           )}
-        </>
+        </div>
       )}
-      <input
-        type="search"
-        aria-label="Search rows"
-        placeholder="Search"
-        value={search}
-        onChange={(e) => onSearch(e.target.value)}
-      />
     </div>
   )
 }

@@ -99,7 +99,7 @@ export function DropOverlay({ onFile }: { onFile: (file: File) => void }) {
 export function WelcomeScreen({ onFile, isLoading }: OnFile) {
   return (
     <section className="welcome-screen">
-      <h1>A clean finance dashboard from your messy spreadsheet</h1>
+      <h1>Upload your spreadsheet</h1>
       {isLoading ? (
         <div className="welcome-loading" role="status">
           <div className="spinner" />
@@ -107,7 +107,7 @@ export function WelcomeScreen({ onFile, isLoading }: OnFile) {
         </div>
       ) : (
         <>
-          <p>Upload a CSV, text or Excel file. It is read in your browser and is not sent anywhere.</p>
+          <p>CSV, text or Excel. We tidy it up and build the dashboard. The file is read in your browser and never sent anywhere.</p>
           <UploadButton onFile={onFile} isLoading={isLoading} />
           <p className="welcome-hint">or drop a file anywhere</p>
         </>
