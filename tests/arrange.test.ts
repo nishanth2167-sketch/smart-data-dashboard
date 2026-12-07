@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { arrangeCharts, topSix } from '../src/components/arrange'
 import { cleanTable } from '../src/data/cleaning'
-import { groupChanges, planDashboard } from '../src/data/planner'
+import { changeTone, groupChanges, planDashboard } from '../src/data/planner'
 import { tableFromText } from '../src/data/reader'
 
 const data = cleanTable(tableFromText(readFileSync('demo-datasets/messy_sales.csv', 'utf8')), 'messy_sales.csv')
@@ -35,5 +35,17 @@ describe('chart layout', () => {
     expect(found.label).toBe('Apr 2024 vs Mar 2024')
     expect(found.changes.get('A')).toEqual({ change: 50, tone: 'bad' }) // cost up is bad
     expect(found.changes.get('B')).toEqual({ change: -50, tone: 'good' })
+  })
+})
+
+describe('change colours', () => {
+  const tone = (name: string) => changeTone({ id: name, label: name, value: 0, format: 'number', measure: { name, agg: 'sum', format: 'number' }, change: 5 })
+
+  it.each([
+    ['Amount', 'good'], ['Qty', 'good'], ['Units Sold', 'good'],
+    ['Cost Amount', 'bad'], ['Tax Amount', 'bad'],
+    ['Discount Amount', 'flat'], ['Amount Due', 'flat'], ['Returned Qty', 'flat'], ['Customer Age', 'flat'],
+  ])('a rise in %s is %s', (name, expected) => {
+    expect(tone(name)).toBe(expected)
   })
 })

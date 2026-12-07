@@ -1153,12 +1153,17 @@ export function filterRows(rows: Row[], f: RowFilter): Row[] {
   })
 }
 
+// Sales volume under plainer names: a rise is good, unless the name says it is money given away or owed.
+const VOLUME_WORDS = ['amount', 'qty', 'quantity', 'units']
+const UNCLEAR_WORDS = ['discount', 'refund', 'refunds', 'return', 'returns', 'returned', 'due', 'outstanding', 'overdue', 'loss', 'debt']
+
 // Is a rise in this card good news? Unknown measures (and the record count) stay neutral.
 export function changeTone(kpi: Kpi): 'good' | 'bad' | 'flat' {
   const name = kpi.measure?.name
   if (!name || !kpi.change) return 'flat'
   if (nameHas(name, COST_WORDS) || nameHas(name, TAX_WORDS)) return kpi.change > 0 ? 'bad' : 'good'
   if (nameHas(name, REVENUE_WORDS) || nameHas(name, PROFIT_WORDS)) return kpi.change > 0 ? 'good' : 'bad'
+  if (nameHas(name, VOLUME_WORDS) && !nameHas(name, UNCLEAR_WORDS)) return kpi.change > 0 ? 'good' : 'bad'
   return 'flat'
 }
 
