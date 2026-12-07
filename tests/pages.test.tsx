@@ -32,7 +32,7 @@ const model = { data: dataset.rows, fileName: 'messy_sales.csv', ...analyseDatas
 const upload = async () => {
   const view = render(<App />)
   fireEvent.change(view.container.querySelector('input[type=file]') as HTMLInputElement, { target: { files: [new File([csv], 'messy_sales.csv')] } })
-  await screen.findByText('messy_sales.csv')
+  await screen.findByRole('button', { name: /% complete/ })
   return view
 }
 
@@ -115,7 +115,7 @@ describe('top bar filters', () => {
     const { container } = render(<App />)
     expect(screen.queryByLabelText('Period')).toBeNull() // nothing before a file is loaded
     fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, { target: { files: [new File([csv], 'messy_sales.csv')] } })
-    await screen.findByText('messy_sales.csv')
+    await screen.findByRole('button', { name: /% complete/ })
 
     fireEvent.click(screen.getByRole('button', { name: /All time/ })) // opens the picker
     const dialog = screen.getByRole('dialog', { name: 'Choose a period' })

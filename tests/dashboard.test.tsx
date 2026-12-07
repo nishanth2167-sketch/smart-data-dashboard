@@ -28,8 +28,8 @@ describe('DashboardPage', () => {
     render(<DashboardPage model={model} dataset={dataset} plan={plan} period={{}} search={{ text: '' }} dates={{ min: '2024-01-01', max: '2024-12-31' }} onClearFilters={() => {}} />)
   })
 
-  it('shows the file, its dates and completeness, 3 KPI cards and the charts', () => {
-    expect(screen.getByText('messy_sales.csv').closest('p')?.textContent).toContain('320 rows · Jan 2024 – Dec 2024')
+  it('shows the row count, dates and completeness, 3 KPI cards and the charts', () => {
+    expect(screen.getByText(/320 rows/).textContent).toContain('320 rows · Jan 2024 – Dec 2024')
     expect(screen.getByRole('button', { name: /% complete/ })).toBeTruthy()
     expect(document.querySelectorAll('.kpi-card')).toHaveLength(3)
     expect(screen.getByText('charts')).toBeTruthy()
@@ -38,7 +38,8 @@ describe('DashboardPage', () => {
   it('names the periods each change compares', () => {
     const amount = screen.getByText('Total Amount').closest('.kpi-card') as HTMLElement
     expect(within(amount).getByText(/^₹22\.3M$/)).toBeTruthy()
-    expect(amount.querySelector('.kpi-badge')?.textContent).toBe('+71%')
-    expect(within(amount).getByText('Dec 2024 vs Nov 2024 · 20 missing values')).toBeTruthy()
+    expect(amount.querySelector('.kpi-badge')?.textContent).toBe('▲ +71%')
+    expect(within(amount).getByText('Dec 2024 vs Nov 2024')).toBeTruthy()
+    expect(within(amount).getByText('20 missing values')).toBeTruthy()
   })
 })

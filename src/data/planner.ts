@@ -1208,28 +1208,58 @@ function pickedPeriods(all: Row[], rows: Row[], date: string, from: string, to: 
   }
 }
 
+// Which two sets of rows a change compares, for the current filter.
+function comparisonFor(all: Row[], filter: RowFilter): Comparison | null {
+  const { date, from, to } = filter
+  if (!date) return null
+  const undated = filterRows(all, { ...filter, from: undefined, to: undefined })
+  if (!from && !to) return latestPeriods(undated, date)
+  return from && to ? pickedPeriods(all, undated, date, from, to) : null
+}
+
+// % change of a measure (or of the row count) between the two sets.
+function changeBetween(prev: Row[], cur: Row[], m?: MeasureRef): number | null {
+  const of = (part: Row[]) => {
+    if (!m) return part.length
+    const values = numbers(part, m.name)
+    return values.some((v) => v !== null) ? total(values, m.agg) : null
+  }
+  const before = of(prev), after = of(cur)
+  return before === null || after === null || !cur.length ? null : pctChange(before, after)
+}
+
+// The same comparison for each value of a category, for the pills beside the ranked bars.
+export function groupChanges(m: MeasureRef, dim: string, all: Row[], filter: RowFilter) {
+  const cmp = comparisonFor(all, filter)
+  if (!cmp) return null
+  const split = (part: Row[]) => {
+    const out = new Map<string, Row[]>()
+    for (const row of part) {
+      const key = categoryKey(row[dim])
+      if (key === null) continue
+      const list = out.get(key)
+      if (list) list.push(row)
+      else out.set(key, [row])
+    }
+    return out
+  }
+  const before = split(cmp.prev)
+  const changes = new Map<string, { change: number; tone: ReturnType<typeof changeTone> }>()
+  for (const [key, rows] of split(cmp.cur)) {
+    const change = changeBetween(before.get(key) ?? [], rows, m)
+    if (change !== null) changes.set(key, { change, tone: changeTone({ id: key, label: key, value: 0, format: m.format, measure: m, change }) })
+  }
+  return { label: cmp.label, changes }
+}
+
 // Works the KPI cards out for the filtered rows. The cards stay the same; only the numbers and
 // the periods the change badge compares follow the filter.
 export function refreshKpis(kpis: Kpi[], all: Row[], filter: RowFilter): Kpi[] {
   const rows = filterRows(all, filter)
-  const { date, from, to } = filter
-  let cmp: Comparison | null = null
-  if (date) {
-    const undated = filterRows(all, { ...filter, from: undefined, to: undefined })
-    if (!from && !to) cmp = latestPeriods(undated, date)
-    else if (from && to) cmp = pickedPeriods(all, undated, date, from, to)
-  }
+  const cmp = comparisonFor(all, filter)
   const change = (m?: MeasureRef) => {
-    if (!cmp) return {}
-    const of = (part: Row[]) => {
-      if (!m) return part.length
-      const values = numbers(part, m.name)
-      return values.some((v) => v !== null) ? total(values, m.agg) : null
-    }
-    const before = of(cmp.prev), after = of(cmp.cur)
-    if (before === null || after === null || !cmp.cur.length) return {}
-    const c = pctChange(before, after)
-    return c === null ? {} : { change: c, changeLabel: cmp.label }
+    const c = cmp && changeBetween(cmp.prev, cmp.cur, m)
+    return !cmp || c === null ? {} : { change: c, changeLabel: cmp.label }
   }
   return kpis.map((k) => {
     const { change: _c, changeLabel: _l, detail: _d, ...rest } = k

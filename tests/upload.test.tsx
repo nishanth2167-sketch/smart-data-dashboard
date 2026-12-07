@@ -64,12 +64,12 @@ describe('uploading', () => {
     fireEvent.drop(document.body, two)
     expect(overlay()).toBeNull()
     expect(await screen.findByText('messy_sales.csv')).toBeTruthy()
-    expect(screen.getByText(/(^|[^0-9])320 rows/)).toBeTruthy() // cleaned row count
+    expect(await screen.findByText(/(^|[^0-9])320 rows/)).toBeTruthy() // cleaned row count
     expect(screen.queryByText('ignored.csv')).toBeNull()
 
     fireEvent.drop(window, drag(new File(['City,Sales\nPune,10\nDelhi,20\nPune,30'], 'new.csv')))
     expect(await screen.findByText('new.csv')).toBeTruthy()
-    expect(screen.getByText(/(^|[^0-9])3 rows/)).toBeTruthy()
+    expect(await screen.findByText(/(^|[^0-9])3 rows/)).toBeTruthy()
     expect(screen.queryByText('messy_sales.csv')).toBeNull()
   })
 

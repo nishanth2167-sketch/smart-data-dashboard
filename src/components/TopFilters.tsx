@@ -1,6 +1,5 @@
-// The top-bar controls: a search box that lists the matching rows as you type, and a period
-// picker (financial or calendar year tabs with a grid of months). App owns the state; the charts
-// and cards receive the resulting range and search text.
+// The dashboard's two controls: a search box that lists the matching rows as you type, and a period
+// picker (financial or calendar year tabs with a grid of months). App owns the state.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ALL_TIME, monthLabel, monthsOf, periodLabel, yearsBetween, type Period } from '../data/periods'
@@ -8,12 +7,8 @@ import type { CleanedDataset } from '../data/cleaning'
 import { matchesSearch, type Search } from '../data/planner'
 import { Icon } from './Icon'
 
-type Props = {
+type SearchProps = {
   dataset: CleanedDataset
-  min?: string // first and last day in the data; the period picker is hidden without them
-  max?: string
-  period: Period
-  onPeriod: (p: Period) => void
   search: Search
   onSearch: (s: Search) => void
 }
@@ -24,7 +19,7 @@ const TABS = 3 // year tabs visible at once
 
 // ---------- The period picker ----------
 
-function PeriodPicker({ min, max, period, onPeriod }: { min: string; max: string; period: Period; onPeriod: (p: Period) => void }) {
+export function PeriodPicker({ min, max, period, onPeriod }: { min: string; max: string; period: Period; onPeriod: (p: Period) => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const type = period.type
@@ -128,9 +123,9 @@ function PeriodPicker({ min, max, period, onPeriod }: { min: string; max: string
   )
 }
 
-// ---------- The whole top-bar group ----------
+// ---------- The search box ----------
 
-export function TopFilters({ dataset, min, max, period, onPeriod, search, onSearch }: Props) {
+export function SearchBox({ dataset, search, onSearch }: SearchProps) {
   const [focused, setFocused] = useState(false)
 
   // The first few rows with the text in the chosen column(s). The scan stops once it has enough.
@@ -204,8 +199,6 @@ export function TopFilters({ dataset, min, max, period, onPeriod, search, onSear
           </div>
         )}
       </div>
-
-      {min && max && <PeriodPicker min={min} max={max} period={period} onPeriod={onPeriod} />}
     </div>
   )
 }

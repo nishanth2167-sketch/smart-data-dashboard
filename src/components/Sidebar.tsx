@@ -6,36 +6,14 @@ type SidebarProps = {
   pages: PageInfo[]
   activePage: PageId
   availability: Record<PageId, boolean>
-  hasData: boolean
-  collapsed: boolean
-  onToggleCollapse: () => void
   onNavigate: (page: PageId) => void
 }
 
-export function Sidebar({
-  pages,
-  activePage,
-  availability,
-  hasData,
-  collapsed,
-  onToggleCollapse,
-  onNavigate,
-}: SidebarProps) {
+// The brand and the pages.
+export function Sidebar({ pages, activePage, availability, onNavigate }: SidebarProps) {
   return (
     <aside className="sidebar" aria-label="Dashboard navigation">
-      <div className="sidebar-heading">
-        <span className="sidebar-eyebrow">Workspace</span>
-        <button
-          className="sidebar-collapse"
-          type="button"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          onClick={onToggleCollapse}
-        >
-          <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} />
-        </button>
-      </div>
-
+      <p className="brand">Dataflow</p>
       <nav className="sidebar-nav">
         {pages.map((page) => {
           const isActive = activePage === page.id
@@ -48,18 +26,10 @@ export function Sidebar({
               className={`nav-link${isActive ? ' active' : ''}`}
               onClick={() => onNavigate(page.id)}
               disabled={!isAvailable}
-              title={
-                !isAvailable
-                  ? hasData
-                    ? 'Not available for this dataset'
-                    : 'Upload a dataset to unlock this page'
-                  : collapsed
-                    ? page.label
-                    : undefined
-              }
+              title={isAvailable ? undefined : 'Upload a dataset to unlock this page'}
               aria-current={isActive ? 'page' : undefined}
             >
-              {/* These two shapes glide from tab to tab (shared layoutId) */}
+              {/* This highlight glides from item to item (shared layoutId) */}
               {isActive && (
                 <motion.span
                   layoutId="nav-active-bg"
@@ -67,28 +37,12 @@ export function Sidebar({
                   transition={{ type: 'spring', stiffness: 420, damping: 36 }}
                 />
               )}
-
               <span className="nav-icon" aria-hidden="true"><Icon name={page.icon} /></span>
               <span className="nav-label">{page.label}</span>
-
-              {isActive && (
-                <motion.span
-                  layoutId="nav-indicator"
-                  className="nav-indicator"
-                  transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                />
-              )}
             </button>
           )
         })}
       </nav>
-
-      <div className="sidebar-footer">
-        <span className="sidebar-status-dot" />
-        <span className="nav-label">
-          {hasData ? 'Dataset loaded' : 'Ready for a dataset'}
-        </span>
-      </div>
     </aside>
   )
 }

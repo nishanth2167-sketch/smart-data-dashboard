@@ -6,15 +6,20 @@ import { formatValue, type ChartSpec, type MeasureRef } from '../data/planner'
 
 // ---------- The look ----------
 
-export const BLUE = '#5574e8' // the one accent colour
+export const BLUE = '#6b7ff5' // the main series colour
 const UP = '#1f9d55' // green: up / positive
 const DOWN = '#d64545' // red: down / negative
-const TEXT = '#172033'
+const TEXT = '#101828'
 const MUTED = '#5f6a7f'
-const GRID_LINE = '#eef1f6'
+const GRID_LINE = '#e8eaee'
+const TRACK = '#f0f1f4'
+const FONT = 'Inter, system-ui, sans-serif'
 const AXIS_LINE = '#dde2ea'
-// Extra series get lighter and darker shades of the accent, then greys, so the page keeps one hue.
-const PALETTE = [BLUE, '#9aabf2', '#2f4bb8', '#c9d2f8', '#6f7c96', '#b8c0cf']
+// Blue, orange, teal, purple; extra series fall back to greys.
+const PALETTE = [BLUE, '#ffa552', '#4ecdc4', '#a66cf0', '#6f7c96', '#b8c0cf']
+
+// Tooltip text goes in as HTML, and names come from the user's file.
+const esc = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 const fmtFor = (spec: ChartSpec, m?: MeasureRef) => (v: unknown) =>
   typeof v === 'number' ? formatValue(v, m?.format ?? spec.format, m?.currency ?? spec.currency) : String(v ?? '–')
@@ -24,15 +29,17 @@ function base(spec: ChartSpec, showLegend: boolean): EChartsCoreOption {
     color: PALETTE,
     animationDuration: 600,
     animationEasing: 'cubicOut',
-    textStyle: { fontFamily: 'inherit', color: TEXT },
+    textStyle: { fontFamily: FONT, color: TEXT },
     tooltip: {
       backgroundColor: '#fff',
-      borderColor: '#e5e9f0',
-      textStyle: { color: TEXT, fontSize: 13 },
+      borderColor: GRID_LINE,
+      borderRadius: 12,
+      padding: [10, 12],
+      textStyle: { color: TEXT, fontSize: 13, fontFamily: FONT },
       valueFormatter: fmtFor(spec),
     },
     legend: showLegend
-      ? { top: 0, left: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { color: MUTED } }
+      ? { top: 0, right: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: MUTED } }
       : undefined,
   }
 }
@@ -49,7 +56,7 @@ const categoryAxis = (labels: string[]) => ({
 
 const valueAxis = (formatter: (v: unknown) => string) => ({
   type: 'value',
-  splitLine: { lineStyle: { color: GRID_LINE } },
+  splitLine: { lineStyle: { color: GRID_LINE, type: 'dashed' } },
   axisLabel: { color: MUTED, formatter },
 })
 
@@ -82,32 +89,58 @@ const stackedLine: Make = (spec) => ({
   })),
 })
 
-// Two x axes: this year on the bottom, last year on top, so each line keeps its own dates.
+const fade = {
+  type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+  colorStops: [{ offset: 0, color: 'rgba(107, 127, 245, 0.28)' }, { offset: 1, color: 'rgba(107, 127, 245, 0)' }],
+}
+const solid = { type: 'line', smooth: true, smoothMonotone: 'x', showSymbol: false, symbol: 'circle', symbolSize: 9, lineStyle: { width: 2.5 }, color: BLUE, areaStyle: { color: fade } }
+
+// A card listing each line's date and value where the dashed crosshair sits.
+const hoverCard = (spec: ChartSpec, dateOf: (label: string, series: string) => string) => ({
+  ...(base(spec, true).tooltip as object),
+  trigger: 'axis',
+  axisPointer: { type: 'line', lineStyle: { color: MUTED, width: 1, type: 'dashed' } },
+  formatter: (items: { axisValue: string; seriesName: string; value: number | null }[]) =>
+    items
+      .filter((i) => typeof i.value === 'number')
+      .map((i) => `<div>${esc(dateOf(i.axisValue, i.seriesName))} &nbsp;<b>${esc(fmtFor(spec)(i.value))}</b></div>`)
+      .join(''),
+})
+
+// This year as a filled line, last year dashed.
 const multiXAxisLine: Make = (spec) => {
   const [prev, cur] = spec.series
   return {
     ...base(spec, true),
-    tooltip: { ...(base(spec, true).tooltip as object), ...crosshair },
-    grid: grid(48),
-    xAxis: [
-      { ...categoryAxis(spec.labels.map((m) => `${m} ${cur.name}`)), boundaryGap: false },
-      { ...categoryAxis(spec.labels.map((m) => `${m} ${prev.name}`)), boundaryGap: false, position: 'top' },
-    ],
+    tooltip: hoverCard(spec, (month, year) => `${month} ${year}`),
+    grid: grid(),
+    xAxis: { ...categoryAxis(spec.labels), boundaryGap: false },
     yAxis: valueAxis(fmtFor(spec)),
     series: [
-      { type: 'line', name: cur.name, data: cur.values, smooth: true, showSymbol: false, lineStyle: { width: 2 }, color: BLUE },
+      { ...solid, name: cur.name, data: cur.values },
       {
-        type: 'line', name: prev.name, data: prev.values, xAxisIndex: 1, smooth: true, showSymbol: false,
+        type: 'line', name: prev.name, data: prev.values, smooth: true, smoothMonotone: 'x', showSymbol: false, symbol: 'circle',
         lineStyle: { width: 1.5, type: 'dashed' }, color: MUTED,
       },
     ],
   }
 }
 
+const trendLine: Make = (spec) => ({
+  ...base(spec, false),
+  tooltip: hoverCard(spec, (date) => date),
+  grid: grid(16),
+  xAxis: { ...categoryAxis(spec.labels), boundaryGap: false },
+  yAxis: valueAxis(fmtFor(spec)),
+  dataZoom: zoom(spec.labels.length),
+  series: [{ ...solid, name: spec.series[0].name, data: spec.series[0].values }],
+})
+
 // Side-by-side bars. Two different measures each get their own axis.
 const multiBar: Make = (spec) => {
-  const twoMeasures = !spec.date && spec.measures.length === 2
-  const bar = { type: 'bar', barMaxWidth: 18, itemStyle: { borderRadius: [4, 4, 0, 0] } }
+  // A second axis only when the units differ; the same units share one, so heights compare honestly.
+  const twoMeasures = !spec.date && spec.measures.length === 2 && spec.measures[0].format !== spec.measures[1].format
+  const bar = { type: 'bar', barMaxWidth: 18, itemStyle: { borderRadius: [6, 6, 0, 0] } }
   return {
     ...base(spec, true),
     tooltip: { ...(base(spec, true).tooltip as object), trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -122,7 +155,7 @@ const multiBar: Make = (spec) => {
       data: s.values,
       yAxisIndex: twoMeasures ? i : 0,
       // Period comparison: the earlier period is the lighter shade.
-      color: spec.date ? (i === 0 ? '#c9d2f8' : BLUE) : PALETTE[i],
+      color: spec.date ? (i === 0 ? '#c9d0fb' : BLUE) : PALETTE[i],
       tooltip: twoMeasures ? { valueFormatter: fmtFor(spec, spec.measures[i]) } : undefined,
     })),
   }
@@ -283,15 +316,54 @@ const histogram: Make = (spec) => ({
   series: [{ type: 'bar', data: spec.series[0].values, barCategoryGap: '4%', itemStyle: { color: BLUE, borderRadius: [3, 3, 0, 0] } }],
 })
 
-// Sorted horizontal bars, largest on top.
-const ranked: Make = (spec) => ({
-  ...base(spec, false),
-  tooltip: { ...(base(spec, false).tooltip as object), trigger: 'axis', axisPointer: { type: 'shadow' } },
-  grid: grid(8),
-  xAxis: valueAxis(fmtFor(spec)),
-  yAxis: { ...categoryAxis(spec.labels), inverse: true },
-  series: [{ type: 'bar', name: spec.series[0].name, data: spec.series[0].values, barMaxWidth: 18, itemStyle: { color: BLUE, borderRadius: [0, 4, 4, 0] } }],
-})
+// Sorted rows: name on the left, value and change pill on the right, a striped bar underneath.
+const ranked = (spec: ChartSpec, pills: (Pill | undefined)[] = []): EChartsCoreOption => {
+  const values = spec.series[0].values as number[]
+  const rows = {
+    type: 'category', data: spec.labels, inverse: true,
+    axisLine: { show: false }, axisTick: { show: false },
+  }
+  const text = { interval: 0, inside: true, margin: 0, verticalAlign: 'bottom', padding: [0, 0, 9, 0], color: TEXT, fontSize: 13 }
+  const pill = (color: string, backgroundColor: string) => ({ color, backgroundColor, borderRadius: 8, padding: [3, 7], fontSize: 12 })
+  return {
+    ...base(spec, false),
+    tooltip: { ...(base(spec, false).tooltip as object), trigger: 'item' },
+    grid: { left: 2, right: 2, top: 22, bottom: 0 },
+    xAxis: { type: 'value', show: false },
+    yAxis: [
+      { ...rows, axisLabel: { ...text, align: 'left', width: 150, overflow: 'truncate' } },
+      {
+        ...rows,
+        position: 'right',
+        axisLabel: {
+          ...text,
+          align: 'right',
+          formatter: (_: string, i: number) =>
+            `{value|${fmtFor(spec)(values[i])}}` + (pills[i] ? `  {${pills[i].tone}|${pills[i].text}}` : ''),
+          rich: {
+            value: { color: TEXT, fontWeight: 600, fontSize: 13 },
+            good: pill('#12a150', '#e7f6ee'),
+            bad: pill('#d92d20', '#fdecea'),
+            flat: pill(MUTED, TRACK),
+          },
+        },
+      },
+    ],
+    series: [{
+      type: 'bar',
+      name: spec.series[0].name,
+      data: values,
+      barWidth: 10,
+      showBackground: true,
+      backgroundStyle: { color: TRACK, borderRadius: 5 },
+      itemStyle: {
+        color: BLUE,
+        borderRadius: 5,
+        decal: { symbol: 'rect', color: 'rgba(255, 255, 255, 0.4)', dashArrayX: [1, 0], dashArrayY: [3, 4], rotation: -Math.PI / 4 },
+      },
+    }],
+  }
+}
 
 // Horizontal bars: share of empty cells per column, worst first.
 const completeness: Make = (spec) => ({
@@ -304,8 +376,12 @@ const completeness: Make = (spec) => ({
 })
 
 const MAKERS: Record<ChartSpec['kind'], Make> = {
-  stackedLine, multiXAxisLine, line: stackedLine, ranked, multiBar, doughnut, halfDoughnut,
+  stackedLine, multiXAxisLine, line: trendLine, ranked, multiBar, doughnut, halfDoughnut,
   waterfall, heatmap, scatter, histogram, completeness,
 }
 
-export const optionFor = (spec: ChartSpec): EChartsCoreOption => MAKERS[spec.kind](spec)
+export type Pill = { text: string; tone: 'good' | 'bad' | 'flat' }
+
+// `pills` are the change badges of the ranked bars, one per row.
+export const optionFor = (spec: ChartSpec, pills?: (Pill | undefined)[]): EChartsCoreOption =>
+  spec.kind === 'ranked' ? ranked(spec, pills) : MAKERS[spec.kind](spec)

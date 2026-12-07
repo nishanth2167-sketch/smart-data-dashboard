@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import './App.css'
 import { Sidebar } from './components/Sidebar'
-import { TopFilters } from './components/TopFilters'
+import { PeriodPicker } from './components/TopFilters'
 import { DropOverlay, UploadButton, WelcomeScreen } from './components/Upload'
 import { analyseDataset, type DashboardModel } from './analysis'
 import { cleanTable, type CleanedDataset } from './data/cleaning'
@@ -37,7 +37,6 @@ function App() {
 
   // ---- Navigation state
   const [activePage, setActivePage] = useState<PageId>('dashboard')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   // Column detection + profiling. Only re-runs when the data changes
@@ -106,61 +105,45 @@ function App() {
     if (!dataset || !plan) return null
     return activePage === 'data'
       ? <DataPage model={model} dataset={dataset} />
-      : <DashboardPage model={model} dataset={dataset} plan={plan} period={range} search={search} dates={bounds} onClearFilters={() => { setPeriod(ALL_TIME); setSearch({ text: '' }) }} />
+      : <DashboardPage model={model} dataset={dataset} plan={plan} period={range} search={search} onSearch={setSearch} dates={bounds} onClearFilters={() => { setPeriod(ALL_TIME); setSearch({ text: '' }) }} />
   }
 
   return (
     // reducedMotion="user": people who turned on "reduce motion" in their
     // system settings get gentler animations automatically.
     <MotionConfig reducedMotion="user">
-      <div className="app">
-        <motion.header
-          className="topbar"
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-        >
-          <h2>Dataflow</h2>
-          <button
-            className="mobile-nav-toggle"
-            type="button"
-            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={mobileNavOpen}
-            onClick={() => setMobileNavOpen((open) => !open)}
-          >
-            <span>{mobileNavOpen ? '×' : '☰'}</span>
-            <span>Menu</span>
-          </button>
-          <div className="topbar-actions">
-            {hasData && activePage === 'dashboard' && (
-              <TopFilters
-                dataset={dataset!}
-                period={period}
-                onPeriod={setPeriod}
-                search={search}
-                onSearch={setSearch}
-                min={bounds.min || undefined}
-                max={bounds.max || undefined}
-              />
-            )}
-            <UploadButton onFile={processFile} isLoading={isLoading} />
-          </div>
-        </motion.header>
+      <div className={`app dashboard-layout${mobileNavOpen ? ' mobile-nav-open' : ''}`}>
+        {/* The sidebar sits outside the page area, so it never changes
+            when you switch pages. */}
+        <Sidebar pages={PAGES} activePage={activePage} availability={availability} onNavigate={navigateTo} />
 
-        <div
-          className={`dashboard-layout${sidebarCollapsed ? ' sidebar-collapsed' : ''}${mobileNavOpen ? ' mobile-nav-open' : ''}`}
-        >
-          {/* The sidebar sits outside the page area, so it never changes
-              when you switch pages. */}
-          <Sidebar
-            pages={PAGES}
-            activePage={activePage}
-            availability={availability}
-            hasData={hasData}
-            collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
-            onNavigate={navigateTo}
-          />
+        <div className="workspace">
+          <header className="topbar">
+            <button
+              className="mobile-nav-toggle"
+              type="button"
+              aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((open) => !open)}
+            >
+              <span>{mobileNavOpen ? '×' : '☰'}</span>
+            </button>
+            {hasData && (
+              <p className="breadcrumb">
+                <span>{PAGES.find((p) => p.id === activePage)?.label}</span>
+                <span aria-hidden="true">/</span>
+                <strong title={fileName}>{fileName}</strong>
+              </p>
+            )}
+            <div className="topbar-actions">
+              {hasData && activePage === 'dashboard' && bounds.min && bounds.max && (
+                <div className="top-filters">
+                  <PeriodPicker min={bounds.min} max={bounds.max} period={period} onPeriod={setPeriod} />
+                </div>
+              )}
+              <UploadButton onFile={processFile} isLoading={isLoading} />
+            </div>
+          </header>
 
           <main className="dashboard">
             {error && (

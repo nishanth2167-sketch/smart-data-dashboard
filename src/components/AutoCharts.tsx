@@ -11,9 +11,10 @@ import {
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { CleanedDataset } from '../data/cleaning'
-import { filterRows, refreshChart, type ChartSpec, type DashboardPlan, type RowFilter } from '../data/planner'
+import { filterRows, formatValue, groupChanges, refreshChart, type ChartSpec, type DashboardPlan, type Kpi, type RowFilter } from '../data/planner'
+import { arrangeCharts, isTrend, topSix } from './arrange'
 import { EmptyState } from './EmptyState'
-import { optionFor } from './chartOptions'
+import { optionFor, type Pill } from './chartOptions'
 
 // Only the pieces we use are bundled. (The heatmap needs VisualMap.)
 echarts.use([
@@ -57,17 +58,36 @@ function EChart({ option, label }: { option: echarts.EChartsCoreOption; label: s
 
 // ---------- A chart card ----------
 
-function ChartCard({ spec }: { spec: ChartSpec }) {
-  const option = useMemo(() => optionFor(spec), [spec])
+type Extra = {
+  title?: string // a plainer question for the three main charts
+  pills?: (Pill | undefined)[]
+  compared?: string // the periods those pills compare
+  strip?: [label: string, value: string][] // the two totals above the trend
+}
+
+function ChartCard({ spec, title = spec.title, pills, compared, strip }: { spec: ChartSpec } & Extra) {
+  const option = useMemo(() => optionFor(spec, pills), [spec, pills])
+  const label = [title.endsWith('?') ? title : `${title}.`, spec.insight, compared && `Changes compare ${compared}.`].filter(Boolean).join(' ')
   return (
     <>
       <header className="chart-card-header">
         <div>
-          <h3>{spec.title}</h3>
+          <h3>{title}</h3>
         </div>
       </header>
       <p className="ac-insight">{spec.insight}</p>
-      <EChart option={option} label={`${spec.title}. ${spec.insight}`} />
+      {compared && <p className="ac-note">Change: {compared}</p>}
+      {strip && (
+        <dl className="chart-strip">
+          {strip.map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <EChart option={option} label={label} />
       {spec.note && <p className="ac-note">{spec.note}</p>}
     </>
   )
@@ -76,9 +96,10 @@ function ChartCard({ spec }: { spec: ChartSpec }) {
 // ---------- The whole chart area ----------
 
 // The page owns the filter, so the cards (passed in as children) and the charts always agree.
-export function AutoCharts({ dataset, plan, filter, onChips, onClear, children }: {
+export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, children }: {
   dataset: CleanedDataset
   plan: DashboardPlan
+  kpis: Kpi[] // the filtered cards, reused above the trend
   filter: RowFilter
   onChips: (chip: Chips) => void
   onClear: () => void // resets chips, search and period
@@ -109,25 +130,56 @@ export function AutoCharts({ dataset, plan, filter, onChips, onClear, children }
   const [open, setOpen] = useState(false)
   const filtered = rows !== dataset.rows
   const rebuild = (c: ChartSpec) => ({ plan: c, shown: filtered ? refreshChart(c, rows) : c })
-  const featured = useMemo(() => plan.featured.map(rebuild), [plan, rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  const layout = useMemo(() => arrangeCharts(plan), [plan])
+  const main = useMemo(() => layout.main.map(rebuild), [layout, rows]) // eslint-disable-line react-hooks/exhaustive-deps
   const sections = useMemo(
-    () => (open ? plan.sections.map((s) => ({ name: s.name, charts: s.charts.map(rebuild) })) : []),
-    [plan, rows, open] // eslint-disable-line react-hooks/exhaustive-deps
+    () => (open ? layout.rest.map((s) => ({ name: s.name, charts: s.charts.map(rebuild) })) : []),
+    [layout, rows, open] // eslint-disable-line react-hooks/exhaustive-deps
   )
-  const more = plan.sections.reduce((n, s) => n + s.charts.length, 0)
+  const more = layout.rest.reduce((n, s) => n + s.charts.length, 0)
 
-  const card = ({ plan: c, shown }: ReturnType<typeof rebuild>, wide: boolean) => (
+  // The extras of the three main charts: titles, change pills and the totals above the trend.
+  const dressed = useMemo(() => main.map(({ plan: c, shown }) => {
+    const extra: Extra = {}
+    let spec = shown
+    if (c.kind === 'multiXAxisLine' || c.kind === 'line') {
+      extra.title = `How is ${c.measures[0].name} changing?`
+      const [first, second] = kpis
+      const total = (k: Kpi): [string, string] => [k.label, formatValue(k.value, k.format, k.currency)]
+      extra.strip = [total(first), second ? total(second) : ['Records', rows.length.toLocaleString('en-US')]]
+    }
+    if (c.kind === 'multiBar') extra.title = `How do the measures compare by ${c.dims[0]}?`
+    if (spec?.kind === 'ranked') {
+      spec = topSix(spec)
+      const found = groupChanges(spec.measures[0], spec.dims[0], dataset.rows, filter)
+      if (found?.changes.size) {
+        extra.compared = found.label
+        extra.pills = spec.labels.map((name) => {
+          const hit = found.changes.get(name)
+          if (!hit) return undefined
+          const sign = hit.change > 0 ? '▲ +' : hit.change < 0 ? '▼ −' : ''
+          return { tone: hit.tone, text: `${sign}${Math.abs(hit.change)}%` }
+        })
+      }
+    }
+    return { plan: c, shown: spec, extra }
+  }), [main, kpis, rows, dataset, filter])
+
+  const card = ({ plan: c, shown, extra }: ReturnType<typeof rebuild> & { extra?: Extra }, wide: boolean) => (
     <article key={c.id} className={`chart-card${wide ? ' wide' : ''}`}>
       {shown ? (
-        <ChartCard spec={shown} />
+        <ChartCard spec={shown} {...extra} />
       ) : (
         <>
-          <header className="chart-card-header"><div><h3>{c.title}</h3></div></header>
+          <header className="chart-card-header"><div><h3>{extra?.title ?? c.title}</h3></div></header>
           <p className="ac-empty">Not enough data for this chart with the current filters.</p>
         </>
       )}
     </article>
   )
+  // The trend spans the page, and so does a half-width chart left on its own.
+  const halves = dressed.filter((c) => !isTrend(c.plan))
+  const isWide = (c: ChartSpec) => isTrend(c) || (halves.length % 2 === 1 && halves[halves.length - 1].plan === c)
 
   const toggleChip = (value: string) => {
     const keep = new Set(filter.keep ?? [])
@@ -175,7 +227,7 @@ export function AutoCharts({ dataset, plan, filter, onChips, onClear, children }
 
           <section className="ac-section">
             <h2 className="sr-only">Main charts</h2>
-            <div className="chart-grid">{featured.map((c, i) => card(c, i === 0))}</div>
+            <div className="chart-grid">{dressed.map((c) => card(c, isWide(c.plan)))}</div>
           </section>
 
           {more > 0 && (
