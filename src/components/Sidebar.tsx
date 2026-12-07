@@ -13,7 +13,7 @@ type SidebarProps = {
 export function Sidebar({ pages, activePage, availability, onNavigate }: SidebarProps) {
   return (
     <aside className="sidebar" aria-label="Dashboard navigation">
-      <p className="brand">Dataflow</p>
+      <p className="brand"><span className="brand-mark" aria-hidden="true">D</span>Dataflow</p>
       <nav className="sidebar-nav">
         {pages.map((page) => {
           const isActive = activePage === page.id

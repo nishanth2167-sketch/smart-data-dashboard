@@ -61,12 +61,24 @@ function EChart({ option, label }: { option: echarts.EChartsCoreOption; label: s
 type Extra = {
   title?: string // a plainer question for the three main charts
   pills?: (Pill | undefined)[]
-  compared?: string // the periods those pills compare
-  strip?: [label: string, value: string][] // the two totals above the trend
+  compared?: string // the periods those changes compare
+  // The trend's two halves: a total each, and a second measure's own trend when there is one.
+  split?: { totals: [label: string, value: string][]; second: ChartSpec | null }
 }
 
-function ChartCard({ spec, title = spec.title, pills, compared, strip }: { spec: ChartSpec } & Extra) {
-  const option = useMemo(() => optionFor(spec, pills), [spec, pills])
+function Plot({ spec, label, pills, second }: { spec: ChartSpec; label: string; pills?: Extra['pills']; second?: boolean }) {
+  const option = useMemo(() => optionFor(spec, pills, second), [spec, pills, second])
+  return <EChart option={option} label={label} />
+}
+
+const Total = ({ of: [name, value] }: { of: [string, string] }) => (
+  <p className="chart-total">
+    <span>{name}</span>
+    <strong>{value}</strong>
+  </p>
+)
+
+function ChartCard({ spec, title = spec.title, pills, compared, split }: { spec: ChartSpec } & Extra) {
   const label = [title.endsWith('?') ? title : `${title}.`, spec.insight, compared && `Changes compare ${compared}.`].filter(Boolean).join(' ')
   return (
     <>
@@ -75,19 +87,26 @@ function ChartCard({ spec, title = spec.title, pills, compared, strip }: { spec:
           <h3>{title}</h3>
         </div>
       </header>
-      <p className="ac-insight">{spec.insight}</p>
-      {compared && <p className="ac-note">Change: {compared}</p>}
-      {strip && (
-        <dl className="chart-strip">
-          {strip.map(([name, value]) => (
-            <div key={name}>
-              <dt>{name}</dt>
-              <dd>{value}</dd>
+      <p className="ac-insight">{spec.insight}{compared && ` Change: ${compared}.`}</p>
+      {split ? (
+        <div className={`chart-split${split.second ? ' two' : ''}`}>
+          <div>
+            <div className="chart-totals">
+              <Total of={split.totals[0]} />
+              {!split.second && <Total of={split.totals[1]} />}
             </div>
-          ))}
-        </dl>
+            <Plot spec={spec} label={label} />
+          </div>
+          {split.second && (
+            <div>
+              <div className="chart-totals"><Total of={split.totals[1]} /></div>
+              <Plot spec={split.second} label={`${split.second.title} ${split.second.insight}`} second />
+            </div>
+          )}
+        </div>
+      ) : (
+        <Plot spec={spec} label={label} pills={pills} />
       )}
-      <EChart option={option} label={label} />
       {spec.note && <p className="ac-note">{spec.note}</p>}
     </>
   )
@@ -146,7 +165,11 @@ export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, chil
       extra.title = `How is ${c.measures[0].name} changing?`
       const [first, second] = kpis
       const total = (k: Kpi): [string, string] => [k.label, formatValue(k.value, k.format, k.currency)]
-      extra.strip = [total(first), second ? total(second) : ['Records', rows.length.toLocaleString('en-US')]]
+      // The second card's measure gets its own trend, built by the planner like the first.
+      const other = second?.measure && second.measure.name !== c.measures[0].name
+        ? refreshChart({ ...c, id: `${c.id}-2`, measures: [second.measure] }, rows)
+        : null
+      extra.split = { totals: [total(first), second ? total(second) : ['Records', rows.length.toLocaleString('en-US')]], second: other }
     }
     if (c.kind === 'multiBar') extra.title = `How do the measures compare by ${c.dims[0]}?`
     if (spec?.kind === 'ranked') {
@@ -157,8 +180,8 @@ export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, chil
         extra.pills = spec.labels.map((name) => {
           const hit = found.changes.get(name)
           if (!hit) return undefined
-          const sign = hit.change > 0 ? '▲ +' : hit.change < 0 ? '▼ −' : ''
-          return { tone: hit.tone, text: `${sign}${Math.abs(hit.change)}%` }
+          const sign = hit.change > 0 ? '+' : hit.change < 0 ? '−' : ''
+          return { tone: hit.tone, text: `(${sign}${Math.abs(hit.change)}%)` }
         })
       }
     }

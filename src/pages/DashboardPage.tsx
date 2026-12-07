@@ -16,20 +16,22 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
     <article className="kpi-card">
       <span className="kpi-label">{kpi.label}</span>
       <div className="kpi-box">
-        <strong className="kpi-value">
-          {kpi.id === 'kpi-rows' ? kpi.value.toLocaleString('en-US') : formatValue(kpi.value, kpi.format, kpi.currency)}
-        </strong>
-        {change !== undefined && (
-          <div className="kpi-foot">
+        <div className="kpi-main">
+          <strong className="kpi-value">
+            {kpi.id === 'kpi-rows' ? kpi.value.toLocaleString('en-US') : formatValue(kpi.value, kpi.format, kpi.currency)}
+          </strong>
+          {change !== undefined && (
             <span className={`kpi-badge ${changeTone(kpi)}`}>
               {change !== 0 && <span aria-hidden="true">{change > 0 ? '▲ ' : '▼ '}</span>}
               {change > 0 ? '+' : change < 0 ? '−' : ''}{Math.abs(change)}%
             </span>
-            {/* "Oct 2026 vs Sep 2026": never a bare percentage */}
-            <span className="kpi-note">{kpi.changeLabel}</span>
-          </div>
-        )}
-        {kpi.detail && <span className="kpi-note">{kpi.detail}</span>}
+          )}
+        </div>
+        <div className="kpi-foot">
+          {/* "Oct 2026 vs Sep 2026": never a bare percentage */}
+          {change !== undefined && <span className="kpi-note">{kpi.changeLabel}</span>}
+          {kpi.detail && <span className="kpi-note">{kpi.detail}</span>}
+        </div>
       </div>
     </article>
   )

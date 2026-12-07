@@ -89,65 +89,78 @@ const stackedLine: Make = (spec) => ({
   })),
 })
 
-const fade = {
+const area = (rgb: string) => ({
   type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-  colorStops: [{ offset: 0, color: 'rgba(107, 127, 245, 0.28)' }, { offset: 1, color: 'rgba(107, 127, 245, 0)' }],
-}
-const solid = { type: 'line', smooth: true, smoothMonotone: 'x', showSymbol: false, symbol: 'circle', symbolSize: 9, lineStyle: { width: 2.5 }, color: BLUE, areaStyle: { color: fade } }
+  colorStops: [{ offset: 0, color: `rgba(${rgb}, 0.16)` }, { offset: 1, color: `rgba(${rgb}, 0)` }],
+})
+const dot = { symbol: 'circle', symbolSize: 9, showSymbol: false, emphasis: { itemStyle: { color: TEXT, borderColor: '#fff', borderWidth: 2 } } }
+// The first trend is blue, the one beside it orange.
+const solid = (second: boolean) => ({
+  type: 'line', ...dot, lineStyle: { width: 1.5 },
+  color: second ? PALETTE[1] : BLUE,
+  areaStyle: { color: area(second ? '255, 165, 82' : '107, 127, 245') },
+})
 
-// A card listing each line's date and value where the dashed crosshair sits.
+// A card naming the date and value where the dashed crosshair sits.
 const hoverCard = (spec: ChartSpec, dateOf: (label: string, series: string) => string) => ({
   ...(base(spec, true).tooltip as object),
   trigger: 'axis',
-  axisPointer: { type: 'line', lineStyle: { color: MUTED, width: 1, type: 'dashed' } },
+  axisPointer: { type: 'line', lineStyle: { color: BLUE, width: 1, type: 'dashed' } },
+  position: (point: number[], _p: unknown, _el: unknown, _r: unknown, size: { contentSize: number[]; viewSize: number[] }) => {
+    const [x, y] = point, [w, h] = size.contentSize
+    return [x + 10 + w > size.viewSize[0] ? x - w - 10 : x + 10, Math.max(0, y - h - 8)]
+  },
   formatter: (items: { axisValue: string; seriesName: string; value: number | null }[]) =>
     items
       .filter((i) => typeof i.value === 'number')
-      .map((i) => `<div>${esc(dateOf(i.axisValue, i.seriesName))} &nbsp;<b>${esc(fmtFor(spec)(i.value))}</b></div>`)
+      .map((i) => `<div style="color:${MUTED};font-size:12px">${esc(dateOf(i.axisValue, i.seriesName))}</div><b>${esc(spec.measures[0]?.name ?? 'Records')}: ${esc(fmtFor(spec)(i.value))}</b>`)
       .join(''),
 })
 
+const quietAxes = (spec: ChartSpec) => {
+  const label = { color: MUTED, fontSize: 11 }
+  return {
+    grid: { left: 0, right: 0, top: 44, bottom: 4, containLabel: true },
+    xAxis: { ...categoryAxis(spec.labels), boundaryGap: false, axisLine: { show: false }, axisLabel: { ...label, hideOverlap: true, showMaxLabel: false } },
+    yAxis: { ...valueAxis(fmtFor(spec)), splitNumber: 3, splitLine: { show: false }, axisLabel: { ...label, formatter: fmtFor(spec), margin: 10 } },
+  }
+}
+
 // This year as a filled line, last year dashed.
-const multiXAxisLine: Make = (spec) => {
+const multiXAxisLine = (spec: ChartSpec, second = false): EChartsCoreOption => {
   const [prev, cur] = spec.series
   return {
     ...base(spec, true),
     tooltip: hoverCard(spec, (month, year) => `${month} ${year}`),
-    grid: grid(),
-    xAxis: { ...categoryAxis(spec.labels), boundaryGap: false },
-    yAxis: valueAxis(fmtFor(spec)),
+    ...quietAxes(spec),
     series: [
-      { ...solid, name: cur.name, data: cur.values },
-      {
-        type: 'line', name: prev.name, data: prev.values, smooth: true, smoothMonotone: 'x', showSymbol: false, symbol: 'circle',
-        lineStyle: { width: 1.5, type: 'dashed' }, color: MUTED,
-      },
+      { ...solid(second), name: cur.name, data: cur.values },
+      { type: 'line', ...dot, name: prev.name, data: prev.values, lineStyle: { width: 1.25, type: 'dashed' }, color: MUTED },
     ],
   }
 }
 
-const trendLine: Make = (spec) => ({
+const trendLine = (spec: ChartSpec, second = false): EChartsCoreOption => ({
   ...base(spec, false),
   tooltip: hoverCard(spec, (date) => date),
-  grid: grid(16),
-  xAxis: { ...categoryAxis(spec.labels), boundaryGap: false },
-  yAxis: valueAxis(fmtFor(spec)),
+  ...quietAxes(spec),
   dataZoom: zoom(spec.labels.length),
-  series: [{ ...solid, name: spec.series[0].name, data: spec.series[0].values }],
+  series: [{ ...solid(second), name: spec.series[0].name, data: spec.series[0].values }],
 })
 
 // Side-by-side bars. Two different measures each get their own axis.
 const multiBar: Make = (spec) => {
   // A second axis only when the units differ; the same units share one, so heights compare honestly.
   const twoMeasures = !spec.date && spec.measures.length === 2 && spec.measures[0].format !== spec.measures[1].format
-  const bar = { type: 'bar', barMaxWidth: 18, itemStyle: { borderRadius: [6, 6, 0, 0] } }
+  const bar = { type: 'bar', barMaxWidth: 24, barGap: '16%', itemStyle: { borderRadius: [5, 5, 0, 0] } }
   return {
     ...base(spec, true),
     tooltip: { ...(base(spec, true).tooltip as object), trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: grid(),
-    xAxis: categoryAxis(spec.labels),
+    grid: grid(44),
+    xAxis: { ...categoryAxis(spec.labels), axisLine: { show: false }, // Tilted on phones, where level names would run into each other.
+    axisLabel: { color: MUTED, interval: 0, width: 80, overflow: 'truncate', rotate: globalThis.innerWidth < 650 ? 35 : 0 } },
     yAxis: twoMeasures
-      ? spec.measures.map((m, i) => ({ ...valueAxis(fmtFor(spec, m)), splitLine: { show: i === 0, lineStyle: { color: GRID_LINE } } }))
+      ? spec.measures.map((m, i) => ({ ...valueAxis(fmtFor(spec, m)), splitLine: { show: i === 0, lineStyle: { color: GRID_LINE, type: 'dashed' } } }))
       : valueAxis(fmtFor(spec)),
     series: spec.series.map((s, i) => ({
       ...bar,
@@ -316,20 +329,29 @@ const histogram: Make = (spec) => ({
   series: [{ type: 'bar', data: spec.series[0].values, barCategoryGap: '4%', itemStyle: { color: BLUE, borderRadius: [3, 3, 0, 0] } }],
 })
 
-// Sorted rows: name on the left, value and change pill on the right, a striped bar underneath.
+// Sorted rows: name on the left, value and change on the right, a striped bar underneath.
+const ROW_COLOURS = ['#4f9cf9', '#a66cf0', '#4ecdc4', BLUE, '#ffa552', '#6b9bf7']
+
 const ranked = (spec: ChartSpec, pills: (Pill | undefined)[] = []): EChartsCoreOption => {
   const values = spec.series[0].values as number[]
+  const max = Math.max(...values, 0) * 1.08 || 1
+  const colour = (i: number) => (spec.labels[i] === 'Other' ? '#b8c0cf' : ROW_COLOURS[i % ROW_COLOURS.length])
   const rows = {
     type: 'category', data: spec.labels, inverse: true,
     axisLine: { show: false }, axisTick: { show: false },
   }
-  const text = { interval: 0, inside: true, margin: 0, verticalAlign: 'bottom', padding: [0, 0, 9, 0], color: TEXT, fontSize: 13 }
-  const pill = (color: string, backgroundColor: string) => ({ color, backgroundColor, borderRadius: 8, padding: [3, 7], fontSize: 12 })
+  const text = { interval: 0, inside: true, margin: 0, verticalAlign: 'bottom', padding: [0, 0, 11, 0], color: TEXT, fontSize: 13, fontWeight: 500 }
+  const change = (color: string) => ({ color, fontSize: 12, fontWeight: 500, width: 62, align: 'right' })
+  // The gap and the tick are extra pieces stacked on the bar.
+  const piece = (size: number, filled: boolean) => ({
+    type: 'bar', stack: 'row', silent: true, tooltip: { show: false },
+    data: values.map((v, i) => ({ value: v > 0 ? size : 0, itemStyle: { color: filled ? colour(i) : '#fff' } })),
+  })
   return {
     ...base(spec, false),
     tooltip: { ...(base(spec, false).tooltip as object), trigger: 'item' },
-    grid: { left: 2, right: 2, top: 22, bottom: 0 },
-    xAxis: { type: 'value', show: false },
+    grid: { left: 0, right: 0, top: 26, bottom: 0 },
+    xAxis: { type: 'value', show: false, max: max * 1.02 },
     yAxis: [
       { ...rows, axisLabel: { ...text, align: 'left', width: 150, overflow: 'truncate' } },
       {
@@ -339,29 +361,32 @@ const ranked = (spec: ChartSpec, pills: (Pill | undefined)[] = []): EChartsCoreO
           ...text,
           align: 'right',
           formatter: (_: string, i: number) =>
-            `{value|${fmtFor(spec)(values[i])}}` + (pills[i] ? `  {${pills[i].tone}|${pills[i].text}}` : ''),
+            `{value|${fmtFor(spec)(values[i])}}` + (pills[i] ? `{${pills[i].tone}|${pills[i].text}}` : ''),
           rich: {
             value: { color: TEXT, fontWeight: 600, fontSize: 13 },
-            good: pill('#12a150', '#e7f6ee'),
-            bad: pill('#d92d20', '#fdecea'),
-            flat: pill(MUTED, TRACK),
+            good: change('#12a150'),
+            bad: change('#d92d20'),
+            flat: change(MUTED),
           },
         },
       },
     ],
-    series: [{
-      type: 'bar',
-      name: spec.series[0].name,
-      data: values,
-      barWidth: 10,
-      showBackground: true,
-      backgroundStyle: { color: TRACK, borderRadius: 5 },
-      itemStyle: {
-        color: BLUE,
-        borderRadius: 5,
-        decal: { symbol: 'rect', color: 'rgba(255, 255, 255, 0.4)', dashArrayX: [1, 0], dashArrayY: [3, 4], rotation: -Math.PI / 4 },
+    series: [
+      {
+        type: 'bar',
+        stack: 'row',
+        name: spec.series[0].name,
+        barWidth: 15,
+        showBackground: true,
+        backgroundStyle: { color: TRACK, borderRadius: 4 },
+        data: values.map((v, i) => ({ value: v, itemStyle: { color: colour(i), borderRadius: 4 } })),
+        itemStyle: {
+          decal: { symbol: 'rect', color: 'rgba(255, 255, 255, 0.18)', dashArrayX: [1, 0], dashArrayY: [3, 4], rotation: -Math.PI / 4 },
+        },
       },
-    }],
+      piece(max * 0.008, false),
+      piece(max * 0.007, true),
+    ],
   }
 }
 
@@ -376,12 +401,16 @@ const completeness: Make = (spec) => ({
 })
 
 const MAKERS: Record<ChartSpec['kind'], Make> = {
-  stackedLine, multiXAxisLine, line: trendLine, ranked, multiBar, doughnut, halfDoughnut,
+  stackedLine, multiXAxisLine: (spec) => multiXAxisLine(spec), line: (spec) => trendLine(spec), ranked, multiBar, doughnut, halfDoughnut,
   waterfall, heatmap, scatter, histogram, completeness,
 }
 
 export type Pill = { text: string; tone: 'good' | 'bad' | 'flat' }
 
-// `pills` are the change badges of the ranked bars, one per row.
-export const optionFor = (spec: ChartSpec, pills?: (Pill | undefined)[]): EChartsCoreOption =>
-  spec.kind === 'ranked' ? ranked(spec, pills) : MAKERS[spec.kind](spec)
+// `pills` are the changes beside the ranked bars, one per row. `second` colours the trend drawn beside the first.
+export const optionFor = (spec: ChartSpec, pills?: (Pill | undefined)[], second = false): EChartsCoreOption => {
+  if (spec.kind === 'ranked') return ranked(spec, pills)
+  if (second && spec.kind === 'line') return trendLine(spec, true)
+  if (second && spec.kind === 'multiXAxisLine') return multiXAxisLine(spec, true)
+  return MAKERS[spec.kind](spec)
+}
