@@ -7,7 +7,7 @@ import { formatValue, type ChartSpec, type MeasureRef } from '../data/planner'
 
 // ---------- The look ----------
 
-export const BLUE = '#3d5bd9' // the one accent, the same as the primary button
+export const BLUE = '#6b7ff5' // the main series colour
 const UP = '#1f9d55' // green: up / positive
 const DOWN = '#d64545' // red: down / negative
 const TEXT = '#101828'
@@ -16,8 +16,8 @@ const GRID_LINE = '#e8eaee'
 const TRACK = '#f0f1f4'
 const FONT = 'Inter, system-ui, sans-serif'
 const AXIS_LINE = '#dde2ea'
-// The accent leads; further series are steps of grey and one pale tint.
-const PALETTE = [BLUE, '#8b95a7', '#a9b6ec', '#c5cbd6', '#5f6a7f', '#dfe3ea']
+// Blue, orange, teal, purple; extra series fall back to greys.
+const PALETTE = [BLUE, '#ffa552', '#4ecdc4', '#a66cf0', '#6f7c96', '#b8c0cf']
 
 // Tooltip text goes in as HTML, and names come from the user's file.
 const esc = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -97,7 +97,7 @@ const area = (rgb: string) => ({
   colorStops: [{ offset: 0, color: `rgba(${rgb}, 0.16)` }, { offset: 1, color: `rgba(${rgb}, 0)` }],
 })
 const dot = { symbol: 'circle', symbolSize: 9, showSymbol: false, emphasis: { itemStyle: { color: TEXT, borderColor: '#fff', borderWidth: 2 } } }
-const solid = { type: 'line', ...dot, lineStyle: { width: 2 }, color: BLUE, areaStyle: { color: area('61, 91, 217') } }
+const solid = { type: 'line', ...dot, lineStyle: { width: 2 }, color: BLUE, areaStyle: { color: area('107, 127, 245') } }
 
 // A card naming the date and value where the dashed crosshair sits.
 const hoverCard = (spec: ChartSpec, dateOf: (label: string, series: string) => string) => ({
@@ -329,6 +329,8 @@ const histogram: Make = (spec) => ({
   series: [{ type: 'bar', data: spec.series[0].values, barCategoryGap: '4%', itemStyle: { color: BLUE, borderRadius: [3, 3, 0, 0] } }],
 })
 
+const ROW_COLOURS = PALETTE.slice(0, 4)
+
 // Sorted rows: name on the left, value and change on the right, a thin bar underneath.
 const ranked = (spec: ChartSpec, pills: (Pill | undefined)[] = []): EChartsCoreOption => {
   const values = spec.series[0].values as number[]
@@ -368,12 +370,12 @@ const ranked = (spec: ChartSpec, pills: (Pill | undefined)[] = []): EChartsCoreO
     series: [
       {
         // The track: its own series behind the bar, so a row without a bar has no empty track either.
-        type: 'bar', silent: true, tooltip: { show: false }, z: 1, barWidth: 4, barGap: '-100%',
-        data: bars.map((v) => ({ value: v === null ? null : max, itemStyle: { color: TRACK, borderRadius: 2 } })),
+        type: 'bar', silent: true, tooltip: { show: false }, z: 1, barWidth: 8, barGap: '-100%',
+        data: bars.map((v) => ({ value: v === null ? null : max, itemStyle: { color: TRACK, borderRadius: 4 } })),
       },
       {
-        type: 'bar', z: 2, barWidth: 4, barGap: '-100%', name: spec.series[0].name,
-        data: bars.map((v) => ({ value: v, itemStyle: { color: BLUE, borderRadius: 2 } })),
+        type: 'bar', z: 2, barWidth: 8, barGap: '-100%', name: spec.series[0].name,
+        data: bars.map((v, i) => ({ value: v, itemStyle: { color: ROW_COLOURS[i % ROW_COLOURS.length], borderRadius: 4 } })),
       },
     ],
   }
