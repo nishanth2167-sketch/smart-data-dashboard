@@ -757,7 +757,7 @@ function checkNumbers(name: string, semantic: string, values: unknown[], log: Lo
 export function cleanTable(table: RawTable, fileName: string): CleanedDataset {
   const log = new Log()
   const original = table.matrix
-  const rowsRead = table.truncatedFrom ?? original.length
+  let rowsRead = table.truncatedFrom ?? original.length // data rows, once the header is found
   const columnsRead = original.reduce((w, r) => Math.max(w, r.length), 0)
 
   if (original.length === 0 || columnsRead === 0) {
@@ -795,7 +795,10 @@ export function cleanTable(table: RawTable, fileName: string): CleanedDataset {
   }))
 
   // trailing blank rows (like the end-of-file newline) are not worth reporting
-  while (grid.length > 0 && grid[grid.length - 1].cells.every(isBlank)) grid.pop()
+  while (grid.length > 0 && grid[grid.length - 1].cells.every(isBlank)) {
+    grid.pop()
+    rowsRead -= 1
+  }
 
   const beforeBlank = grid.length
   grid = grid.filter((r) => !r.cells.every(isBlank))
@@ -820,6 +823,7 @@ export function cleanTable(table: RawTable, fileName: string): CleanedDataset {
 
   if (hasHeader) {
     headerCells = grid[headerIndex].cells
+    rowsRead -= 1
     log.step('fix', 'Skipped rows above the header', headerIndex, 'rows', 'Title or notes above the column names were ignored.')
   } else {
     headerCells = Array.from({ length: width }, () => null)

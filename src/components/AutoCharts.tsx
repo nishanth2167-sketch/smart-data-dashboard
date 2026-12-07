@@ -1,33 +1,36 @@
 // Draws the planner's charts with Apache ECharts, grouped into sections, with a filter bar
 // (date range + category chips) that rebuilds every chart for the rows it keeps.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as echarts from 'echarts/core'
 import {
-  BarChart, CandlestickChart, GaugeChart, HeatmapChart, LineChart, PieChart, RadarChart, ScatterChart,
+  BarChart, GaugeChart, HeatmapChart, LineChart, PieChart, ScatterChart,
 } from 'echarts/charts'
 import {
-  DataZoomComponent, GridComponent, LegendComponent, RadarComponent, TooltipComponent, VisualMapComponent,
+  DataZoomComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent,
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { CleanedDataset } from '../data/cleaning'
-import { filterRows, refreshChart, type ChartSpec, type DashboardPlan, type RowFilter, type Search } from '../data/planner'
+import { filterRows, refreshChart, type ChartSpec, type DashboardPlan, type RowFilter } from '../data/planner'
+import { EmptyState } from './EmptyState'
 import { optionFor } from './chartOptions'
 
-// Only the pieces we use are bundled. (Radar needs RadarComponent, the heatmap needs VisualMap.)
+// Only the pieces we use are bundled. (The heatmap needs VisualMap.)
 echarts.use([
-  LineChart, BarChart, PieChart, ScatterChart, HeatmapChart, RadarChart, CandlestickChart, GaugeChart,
-  TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, RadarComponent, VisualMapComponent,
+  LineChart, BarChart, PieChart, ScatterChart, HeatmapChart, GaugeChart,
+  TooltipComponent, LegendComponent, GridComponent, DataZoomComponent, VisualMapComponent,
   CanvasRenderer,
 ])
 
+export type Chips = Pick<RowFilter, 'dim' | 'keep'>
+
 const MAX_CHIPS = 12 // a category with more values than this gets no chips
 // Time charts and the heatmap need the full width.
-const WIDE: ChartSpec['kind'][] = ['stackedLine', 'multiXAxisLine', 'candlestick', 'heatmap']
+const WIDE: ChartSpec['kind'][] = ['stackedLine', 'multiXAxisLine', 'line', 'heatmap']
 
 // ---------- One ECharts canvas ----------
 
-function EChart({ option }: { option: echarts.EChartsCoreOption }) {
+function EChart({ option, label }: { option: echarts.EChartsCoreOption; label: string }) {
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<echarts.ECharts | null>(null)
 
@@ -49,7 +52,7 @@ function EChart({ option }: { option: echarts.EChartsCoreOption }) {
     chart.current?.setOption(option, { notMerge: true })
   }, [option])
 
-  return <div ref={box} className="ac-canvas" />
+  return <div ref={box} className="ac-canvas" role="img" aria-label={label} />
 }
 
 // ---------- A chart card ----------
@@ -61,11 +64,10 @@ function ChartCard({ spec }: { spec: ChartSpec }) {
       <header className="chart-card-header">
         <div>
           <h3>{spec.title}</h3>
-          <p>{spec.why}</p>
         </div>
       </header>
-      <EChart option={option} />
       <p className="ac-insight">{spec.insight}</p>
+      <EChart option={option} label={`${spec.title}. ${spec.insight}`} />
       {spec.note && <p className="ac-note">{spec.note}</p>}
     </>
   )
@@ -73,18 +75,15 @@ function ChartCard({ spec }: { spec: ChartSpec }) {
 
 // ---------- The whole chart area ----------
 
-// `period` and `search` come from the top bar; the category chips live here.
-export function AutoCharts({ dataset, plan, period, search }: {
+// The page owns the filter, so the cards (passed in as children) and the charts always agree.
+export function AutoCharts({ dataset, plan, filter, onChips, onClear, children }: {
   dataset: CleanedDataset
   plan: DashboardPlan
-  period: { from?: string; to?: string }
-  search: Search
+  filter: RowFilter
+  onChips: (chip: Chips) => void
+  onClear: () => void // resets chips, search and period
+  children?: ReactNode
 }) {
-  const [chip, setChip] = useState<{ dim?: string; keep?: string[] }>({})
-  const filter: RowFilter = useMemo(
-    () => ({ ...chip, search, date: plan.timeline, from: period.from, to: period.to }),
-    [chip, search, plan.timeline, period.from, period.to]
-  )
 
   // Chips: the category with the fewest values (Region before Customer); yes/no columns last.
   const chips = useMemo(() => {
@@ -107,26 +106,40 @@ export function AutoCharts({ dataset, plan, period, search }: {
   // shortcut: rebuilding runs on the main thread (about 3 s for 500k rows); move it to a
   // Web Worker if filtering huge files feels slow.
   const rows = useMemo(() => filterRows(dataset.rows, filter), [dataset, filter])
+  const [open, setOpen] = useState(false)
+  const filtered = rows !== dataset.rows
+  const rebuild = (c: ChartSpec) => ({ plan: c, shown: filtered ? refreshChart(c, rows) : c })
+  const featured = useMemo(() => plan.featured.map(rebuild), [plan, rows]) // eslint-disable-line react-hooks/exhaustive-deps
   const sections = useMemo(
-    () => plan.sections.map((s) => ({
-      name: s.name,
-      charts: s.charts.map((c) => ({ plan: c, shown: rows === dataset.rows ? c : refreshChart(c, rows) })),
-    })),
-    [plan, rows, dataset]
+    () => (open ? plan.sections.map((s) => ({ name: s.name, charts: s.charts.map(rebuild) })) : []),
+    [plan, rows, open] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  const more = plan.sections.reduce((n, s) => n + s.charts.length, 0)
+
+  const card = ({ plan: c, shown }: ReturnType<typeof rebuild>, wide: boolean) => (
+    <article key={c.id} className={`chart-card${wide ? ' wide' : ''}`}>
+      {shown ? (
+        <ChartCard spec={shown} />
+      ) : (
+        <>
+          <header className="chart-card-header"><div><h3>{c.title}</h3></div></header>
+          <p className="ac-empty">Not enough data for this chart with the current filters.</p>
+        </>
+      )}
+    </article>
   )
 
   const toggleChip = (value: string) => {
-    const keep = new Set(chip.keep ?? [])
+    const keep = new Set(filter.keep ?? [])
     if (keep.has(value)) keep.delete(value)
     else keep.add(value)
-    setChip({ dim: chips?.dim, keep: [...keep] })
+    onChips({ dim: chips?.dim, keep: [...keep] })
   }
-  const filtered = rows !== dataset.rows
 
   return (
     <div className="ac">
       {(chips || filtered) && (
-        <div className="ac-filters" role="group" aria-label="Filter the charts">
+        <div className="ac-filters" role="group" aria-label="Filter the dashboard">
           {chips && (
             <div className="ac-chips">
               <span>{chips.dim}</span>
@@ -134,8 +147,8 @@ export function AutoCharts({ dataset, plan, period, search }: {
                 <button
                   key={v}
                   type="button"
-                  className={`ac-chip${chip.keep?.includes(v) ? ' on' : ''}`}
-                  aria-pressed={!!chip.keep?.includes(v)}
+                  className={`ac-chip${filter.keep?.includes(v) ? ' on' : ''}`}
+                  aria-pressed={!!filter.keep?.includes(v)}
                   onClick={() => toggleChip(v)}
                 >
                   {v}
@@ -146,33 +159,41 @@ export function AutoCharts({ dataset, plan, period, search }: {
           {filtered && (
             <span className="ac-count">Showing {rows.length.toLocaleString()} of {dataset.rows.length.toLocaleString()} rows</span>
           )}
-          {chip.keep?.length ? (
-            <button type="button" className="ac-clear" onClick={() => setChip({})}>Clear chips</button>
+          {filter.keep?.length ? (
+            <button type="button" className="ac-clear" onClick={() => onChips({})}>Clear chips</button>
           ) : null}
         </div>
       )}
 
-      {sections.map((section) => (
-        <section key={section.name} className="ac-section">
-          <h2>{section.name}</h2>
-          <div className="chart-grid">
-            {section.charts.map(({ plan: c, shown }) => (
-              <article key={c.id} className={`chart-card${WIDE.includes(c.kind) ? ' wide' : ''}`}>
-                {shown ? (
-                  <ChartCard spec={shown} />
-                ) : (
-                  <>
-                    <header className="chart-card-header"><div><h3>{c.title}</h3></div></header>
-                    <p className="ac-empty">Not enough data for this chart with the current filters.</p>
-                  </>
-                )}
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
+      {rows.length === 0 ? (
+        <div className="ac-section" role="status">
+          <EmptyState title="No rows match these filters" message="Try another period, search or chip." actionLabel="Clear filters" onAction={onClear} />
+        </div>
+      ) : (
+        <>
+          {children}
 
-      {plan.notes.map((n) => <p key={n} className="ac-note">{n}</p>)}
+          <section className="ac-section">
+            <h2 className="sr-only">Main charts</h2>
+            <div className="chart-grid">{featured.map((c, i) => card(c, i === 0))}</div>
+          </section>
+
+          {more > 0 && (
+            <details className="ac-more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+              <summary>{open ? 'Hide' : 'Show'} {more} more {more === 1 ? 'chart' : 'charts'}</summary>
+              {sections.map((section) => (
+                <section key={section.name} className="ac-section">
+                  <h2>{section.name}</h2>
+                  <div className="chart-grid">
+                    {section.charts.map((c) => card(c, WIDE.includes(c.plan.kind)))}
+                  </div>
+                </section>
+              ))}
+              {plan.notes.map((n) => <p key={n} className="ac-note">{n}</p>)}
+            </details>
+          )}
+        </>
+      )}
     </div>
   )
 }

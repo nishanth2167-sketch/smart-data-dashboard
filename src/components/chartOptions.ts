@@ -10,7 +10,7 @@ export const BLUE = '#5574e8' // the one accent colour
 const UP = '#1f9d55' // green: up / positive
 const DOWN = '#d64545' // red: down / negative
 const TEXT = '#172033'
-const MUTED = '#8a94a6'
+const MUTED = '#5f6a7f'
 const GRID_LINE = '#eef1f6'
 const AXIS_LINE = '#dde2ea'
 // Extra series get lighter and darker shades of the accent, then greys, so the page keeps one hue.
@@ -104,29 +104,6 @@ const multiXAxisLine: Make = (spec) => {
   }
 }
 
-// Candles (green when the period closed higher than it opened) plus the moving average.
-const candlestick: Make = (spec) => {
-  const [open, close, low, high, avg] = spec.series
-  return {
-    ...base(spec, true),
-    tooltip: { ...(base(spec, true).tooltip as object), ...crosshair },
-    grid: grid(),
-    xAxis: categoryAxis(spec.labels),
-    yAxis: { ...valueAxis(fmtFor(spec)), scale: true },
-    dataZoom: zoom(spec.labels.length),
-    series: [
-      {
-        type: 'candlestick',
-        name: spec.measures[0].name,
-        // ECharts wants [open, close, low, high] per period
-        data: spec.labels.map((_, i) => [open.values[i], close.values[i], low.values[i], high.values[i]]),
-        itemStyle: { color: UP, color0: DOWN, borderColor: UP, borderColor0: DOWN },
-      },
-      { type: 'line', name: avg.name, data: avg.values, smooth: true, showSymbol: false, lineStyle: { width: 1.5 }, color: BLUE },
-    ],
-  }
-}
-
 // Side-by-side bars. Two different measures each get their own axis.
 const multiBar: Make = (spec) => {
   const twoMeasures = !spec.date && spec.measures.length === 2
@@ -192,28 +169,6 @@ const halfDoughnut: Make = (spec) => {
     }],
   }
 }
-
-// 3 to 8 axes, each scaled 0-100 by the planner.
-const radar: Make = (spec) => ({
-  ...base(spec, true),
-  tooltip: { ...(base(spec, true).tooltip as object), trigger: 'item', valueFormatter: (v: unknown) => `${v} / 100` },
-  radar: {
-    indicator: spec.labels.map((name) => ({ name, max: 100 })),
-    center: ['50%', '58%'],
-    radius: '62%',
-    axisName: { color: MUTED },
-    splitLine: { lineStyle: { color: GRID_LINE } },
-    splitArea: { show: false },
-    axisLine: { lineStyle: { color: GRID_LINE } },
-  },
-  series: [{
-    type: 'radar',
-    symbol: 'none',
-    lineStyle: { width: 1.5 },
-    areaStyle: { opacity: 0.08 },
-    data: spec.series.map((s) => ({ name: s.name, value: s.values })),
-  }],
-})
 
 // Stacked bars with an invisible base so each step floats where the previous one ended.
 const waterfall: Make = (spec) => {
@@ -328,6 +283,16 @@ const histogram: Make = (spec) => ({
   series: [{ type: 'bar', data: spec.series[0].values, barCategoryGap: '4%', itemStyle: { color: BLUE, borderRadius: [3, 3, 0, 0] } }],
 })
 
+// Sorted horizontal bars, largest on top.
+const ranked: Make = (spec) => ({
+  ...base(spec, false),
+  tooltip: { ...(base(spec, false).tooltip as object), trigger: 'axis', axisPointer: { type: 'shadow' } },
+  grid: grid(8),
+  xAxis: valueAxis(fmtFor(spec)),
+  yAxis: { ...categoryAxis(spec.labels), inverse: true },
+  series: [{ type: 'bar', name: spec.series[0].name, data: spec.series[0].values, barMaxWidth: 18, itemStyle: { color: BLUE, borderRadius: [0, 4, 4, 0] } }],
+})
+
 // Horizontal bars: share of empty cells per column, worst first.
 const completeness: Make = (spec) => ({
   ...base(spec, false),
@@ -339,8 +304,8 @@ const completeness: Make = (spec) => ({
 })
 
 const MAKERS: Record<ChartSpec['kind'], Make> = {
-  stackedLine, multiXAxisLine, candlestick, multiBar, doughnut, halfDoughnut,
-  radar, waterfall, heatmap, scatter, histogram, completeness,
+  stackedLine, multiXAxisLine, line: stackedLine, ranked, multiBar, doughnut, halfDoughnut,
+  waterfall, heatmap, scatter, histogram, completeness,
 }
 
 export const optionFor = (spec: ChartSpec): EChartsCoreOption => MAKERS[spec.kind](spec)

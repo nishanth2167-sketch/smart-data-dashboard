@@ -135,7 +135,7 @@ function App() {
 
     switch (activePage) {
       case 'dashboard':
-        return dataset && plan ? <DashboardPage model={model} dataset={dataset} plan={plan} period={range} search={search} /> : null
+        return dataset && plan ? <DashboardPage model={model} dataset={dataset} plan={plan} period={range} search={search} dates={bounds} onClearFilters={() => { setPeriod(ALL_TIME); setSearch({ text: '' }) }} onNavigate={navigateTo} /> : null
       case 'data-cleaning':
         return dataset ? <DataCleaningPage dataset={dataset} /> : null
       case 'columns':
@@ -159,6 +159,16 @@ function App() {
           transition={{ duration: 0.5, ease: 'easeOut' }}
         >
           <h2>Dataflow</h2>
+          <button
+            className="mobile-nav-toggle"
+            type="button"
+            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((open) => !open)}
+          >
+            <span>{mobileNavOpen ? '×' : '☰'}</span>
+            <span>Menu</span>
+          </button>
           <div className="topbar-actions">
             {hasData && activePage === 'dashboard' && (
               <TopFilters
@@ -178,17 +188,6 @@ function App() {
         <div
           className={`dashboard-layout${sidebarCollapsed ? ' sidebar-collapsed' : ''}${mobileNavOpen ? ' mobile-nav-open' : ''}`}
         >
-          <button
-            className="mobile-nav-toggle"
-            type="button"
-            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={mobileNavOpen}
-            onClick={() => setMobileNavOpen((open) => !open)}
-          >
-            <span>{mobileNavOpen ? '×' : '☰'}</span>
-            <span>Menu</span>
-          </button>
-
           {/* The sidebar sits outside the page area, so it never changes
               when you switch pages. */}
           <Sidebar

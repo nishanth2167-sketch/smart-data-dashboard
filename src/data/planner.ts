@@ -14,6 +14,7 @@
 import type { DataRow } from '../profiling'
 import type { CleanedColumn, CleanedDataset } from './cleaning'
 import { tokenize } from './parsers'
+import { monthLabel, yearLabel } from './periods'
 import { SUM_WORDS, nameHas } from './semantic'
 
 // ---------- Types ----------
@@ -32,14 +33,14 @@ export type Kpi = {
   format: ValueFormat
   currency?: string
   detail?: string
-  change?: number // % change of the last whole period against the one before
-  changeLabel?: string // e.g. "vs 2024-11"
+  change?: number // % change between the two periods named in changeLabel
+  changeLabel?: string // e.g. "Oct 2026 vs Sep 2026"
   measure?: MeasureRef // what the card adds up, so it can be worked out again for filtered rows
 }
 
 export type ChartKind =
-  | 'stackedLine' | 'multiBar' | 'multiXAxisLine' | 'doughnut' | 'halfDoughnut' | 'radar'
-  | 'candlestick' | 'waterfall' | 'heatmap' | 'scatter' | 'histogram' | 'completeness'
+  | 'stackedLine' | 'multiBar' | 'multiXAxisLine' | 'doughnut' | 'halfDoughnut'
+  | 'line' | 'ranked' | 'waterfall' | 'heatmap' | 'scatter' | 'histogram' | 'completeness'
 
 export type SectionName = 'Performance' | 'Composition' | 'Relationships' | 'Distribution and quality'
 
@@ -54,7 +55,6 @@ export type ChartSpec = {
   section: SectionName
   title: string
   insight: string // plain-English finding
-  why: string // why this chart was chosen
   note?: string // caveat, e.g. a partly covered month
   score: number
   format: ValueFormat // how to print the values
@@ -68,10 +68,8 @@ export type ChartSpec = {
 
   // The data, in a shape that maps straight onto ECharts.
   //   stackedLine, multiBar, multiXAxisLine: labels = x axis, one series per line or bar group
-  //   doughnut, histogram, completeness:      labels = slices or bars, one series
+  //   doughnut, ranked, histogram, completeness: labels = slices or bars, one series
   //   halfDoughnut:   labels ['Actual', 'Target'], one series [actual, target]
-  //   radar:          labels = measures (axes, scaled 0-100), one series per group
-  //   candlestick:    labels = periods, series Open, Close, Low, High and a moving average
   //   waterfall:      labels = steps, one series of signed changes; the LAST value is the total
   //   heatmap:        labels = x groups, one series per y group
   //   scatter:        points, plus r (correlation) and trend (the best-fit line)
@@ -87,7 +85,8 @@ export type Section = { name: SectionName; charts: ChartSpec[] }
 export type DashboardPlan = {
   roles: ColumnRole[]
   kpis: Kpi[]
-  sections: Section[]
+  featured: ChartSpec[] // the few charts shown straight away: trend, drivers, then one more
+  sections: Section[] // every other chart, shown on request
   notes: string[] // dataset-wide remarks, e.g. calculated columns
   timeline?: string // the date column trends use (and the date filter acts on)
 }
@@ -121,12 +120,10 @@ export function matchesSearch(row: Row, s: Search): boolean {
 
 const MAX_CHARTS = 16
 const MIN_CHART_SCORE = 35 // weaker candidates are dropped even if slots are free
-const MAX_KPI_MEASURES = 3 // plus the Records card = 4 cards
+const MAX_KPI_CARDS = 3
 const MAX_SLICES = 6
 const MAX_BAR_GROUPS = 8
 const MAX_HEAT_GROUPS = 10
-const MAX_RADAR_GROUPS = 5
-const MAX_RADAR_MEASURES = 8
 const MAX_SCATTER_POINTS = 500
 const MIN_CORRELATION = 0.5
 const LOCKSTEP_CORRELATION = 0.98 // above this a column is almost surely calculated from another
@@ -145,17 +142,18 @@ const PROFIT_WORDS = ['profit', 'net', 'ebit', 'ebitda', 'earnings']
 const SECTIONS: SectionName[] = ['Performance', 'Composition', 'Relationships', 'Distribution and quality']
 
 const SECTION_OF: Record<ChartKind, SectionName> = {
-  stackedLine: 'Performance', multiXAxisLine: 'Performance', candlestick: 'Performance',
-  multiBar: 'Performance', halfDoughnut: 'Performance', waterfall: 'Performance',
+  line: 'Performance', ranked: 'Composition',
+  stackedLine: 'Performance', multiXAxisLine: 'Performance', multiBar: 'Performance', halfDoughnut: 'Performance', waterfall: 'Performance',
   doughnut: 'Composition', heatmap: 'Composition',
-  radar: 'Relationships', scatter: 'Relationships',
+  scatter: 'Relationships',
   histogram: 'Distribution and quality', completeness: 'Distribution and quality',
 }
 
 // Starting score per template: the finance views an executive looks for first rank highest.
 const BASE_SCORE: Record<ChartKind, number> = {
+  line: 80, ranked: 78,
   halfDoughnut: 90, waterfall: 88, multiXAxisLine: 86, stackedLine: 82, multiBar: 76,
-  doughnut: 74, candlestick: 72, heatmap: 64, radar: 58, scatter: 56, histogram: 44, completeness: 40,
+  doughnut: 74, heatmap: 64, scatter: 56, histogram: 44, completeness: 40,
 }
 
 // ---------- Small helpers ----------
@@ -397,7 +395,7 @@ function timeline(rows: Row[], date: string, period: Period): Timeline | null {
 
 type Recipe = Pick<ChartSpec, 'kind' | 'date' | 'period' | 'measures' | 'dims'>
 
-type Built = Pick<ChartSpec, 'title' | 'insight' | 'why' | 'note' | 'labels' | 'series' | 'points' | 'r' | 'trend'> & {
+type Built = Pick<ChartSpec, 'title' | 'insight' | 'note' | 'labels' | 'series' | 'points' | 'r' | 'trend'> & {
   format?: ValueFormat // when the values are not in the measure's own format
   signal: number // 0-1: how much the chart has to say (spread, correlation...)
   groups?: number // how many groups it compares
@@ -434,7 +432,6 @@ const stackedLine: Builder = (rows, r) => {
   return {
     title: `${cap(what(m))} by ${dim} over time`,
     insight,
-    why: `${r.date} gives a timeline and ${dim} splits ${what(m)} into ${groups.length} groups.`,
     note: tl.note,
     labels: tl.labels,
     series: groups.map((g) => ({ name: g, values: tl.labels.map((p) => cells.get(p)?.get(g) ?? 0) })),
@@ -459,11 +456,10 @@ const multiXAxisLine: Builder = (rows, r) => {
   const sumYear = (y: string) => common.reduce((s, mm) => s + (byMonth.get(`${y}-${mm}`) ?? 0), 0)
   const c = pctChange(sumYear(prev), sumYear(cur))
   return {
-    title: `${cap(what(m))}: ${cur} vs ${prev}`,
+    title: `How is ${what(m)} changing, ${cur} vs ${prev}?`,
     insight: c === null
       ? `Compares ${what(m)} month by month in ${prev} and ${cur}.`
       : `Over the ${common.length} months covered in both years, ${what(m)} in ${cur} is ${Math.abs(c)}% ${c >= 0 ? 'above' : 'below'} ${prev}.`,
-    why: `The data covers ${prev} and ${cur}, so the same months can be compared year on year.`,
     note: tl.note,
     labels: MONTHS,
     series: [prev, cur].map((y) => ({ name: y, values: MONTHS.map((_, i) => byMonth.get(`${y}-${pad2(i + 1)}`) ?? null) })),
@@ -471,65 +467,46 @@ const multiXAxisLine: Builder = (rows, r) => {
   }
 }
 
-// Date + measure: per period the first (open), last (close), lowest and highest value,
-// plus a 3-period moving average of the close.
-const candlestick: Builder = (rows, r) => {
+// One monthly (or weekly, daily, yearly) line, for data without two years to compare.
+const line: Builder = (rows, r) => {
   const m = r.measures[0]
   const tl = timeline(rows, r.date!, r.period!)
-  if (!tl) return null
-  const values = numbers(rows, m.name)
-  const days = daysOf(rows, r.date!)
-  type Candle = { openDay: string; open: number; closeDay: string; close: number; low: number; high: number }
-  const candles = new Map<string, Candle>()
-  tl.keys.forEach((k, i) => {
-    const v = values[i], d = days[i]
-    if (k === null || v === null || d === null) return
-    const c = candles.get(k)
-    if (!c) {
-      candles.set(k, { openDay: d, open: v, closeDay: d, close: v, low: v, high: v })
-      return
-    }
-    if (d < c.openDay) { c.openDay = d; c.open = v }
-    if (d >= c.closeDay) { c.closeDay = d; c.close = v }
-    if (v < c.low) c.low = v
-    if (v > c.high) c.high = v
-  })
-  const labels = tl.labels.filter((l) => candles.has(l))
-  if (labels.length < 4) return null
-  const pick = (f: (c: Candle) => number) => labels.map((l) => f(candles.get(l)!))
-  const close = pick((c) => c.close)
-  const average = close.map((_, i) => (i < 2 ? null : (close[i] + close[i - 1] + close[i - 2]) / 3))
-
-  // Trend of the moving average across whole periods; otherwise the widest swing.
-  const wholeAvg = labels.map((l, i) => ({ l, v: average[i] })).filter((p) => p.v !== null && tl.whole.includes(p.l))
-  const first = wholeAvg[0], last = wholeAvg[wholeAvg.length - 1]
-  const c = wholeAvg.length >= 2 ? pctChange(first.v!, last.v!) : null
-  let insight: string
-  if (c !== null && c !== 0) {
-    insight = `The 3-${r.period} moving average of ${m.name} ${c > 0 ? 'rose' : 'fell'} ${Math.abs(c)}% from ${first.l} to ${last.l}.`
-  } else {
-    let widest = labels[0]
-    for (const l of labels) {
-      const k = candles.get(l)!, w = candles.get(widest)!
-      if (k.high - k.low > w.high - w.low) widest = l
-    }
-    const k = candles.get(widest)!
-    insight = `${m.name} swung most in ${widest}, from ${fmt(k.low, m)} to ${fmt(k.high, m)}.`
-  }
+  if (!tl || tl.labels.length < 2) return null
+  const by = group(tl.keys, numbers(rows, m.name), m.agg)
+  const a = tl.whole[0], b = tl.whole[tl.whole.length - 1]
+  const c = a === b ? null : pctChange(by.get(a) ?? 0, by.get(b) ?? 0)
   return {
-    title: `${m.name} by ${r.period}: open, close and range`,
-    insight,
-    why: `${m.name} changes from row to row, so each ${r.period} shows where it opened, closed, and its low and high.`,
+    title: `How is ${what(m)} changing?`,
+    insight: c === null
+      ? `${cap(what(m))} for each ${r.period} in the data.`
+      : `${cap(what(m))} went from ${fmt(by.get(a) ?? 0, m)} in ${a} to ${fmt(by.get(b) ?? 0, m)} in ${b} (${signed(c)}).`,
     note: tl.note,
-    labels,
-    series: [
-      { name: 'Open', values: pick((k) => k.open) },
-      { name: 'Close', values: close },
-      { name: 'Low', values: pick((k) => k.low) },
-      { name: 'High', values: pick((k) => k.high) },
-      { name: `3-${r.period} average`, values: average },
-    ],
+    labels: tl.labels,
+    series: [{ name: m.name, values: tl.labels.map((l) => by.get(l) ?? null) }],
     signal: clamp01(Math.abs(c ?? 0) / 50),
+  }
+}
+
+// Which groups contribute the most: sorted bars, the largest 8 (totals fold the rest into "Other").
+const rankedBars: Builder = (rows, r) => {
+  const m = r.measures[0]
+  const dim = r.dims[0]
+  const totals = group(keysOf(rows, dim), numbers(rows, m.name), m.agg)
+  if (totals.size < 2) return null
+  const adds = m.agg === 'sum'
+  const bars = adds
+    ? topWithOther(totals, MAX_BAR_GROUPS + 1)
+    : ranked(totals).slice(0, MAX_BAR_GROUPS).map((label) => ({ label, value: totals.get(label)! }))
+  const top = bars[0]
+  const whole = sumOf(totals)
+  const share = adds && whole > 0 && [...totals.values()].every((v) => v >= 0) ? `, ${pct(top.value, whole)}% of the total` : ''
+  return {
+    title: adds ? `Which ${dim} contributes the most ${m.name}?` : `Which ${dim} has the highest ${what(m)}?`,
+    insight: `${top.label} is highest with ${fmt(top.value, m)}${share}.`,
+    labels: bars.map((b) => b.label),
+    series: [{ name: m.name, values: bars.map((b) => b.value) }],
+    signal: 0.8,
+    groups: totals.size,
   }
 }
 
@@ -563,7 +540,6 @@ const multiBar: Builder = (rows, r) => {
       insight: diff !== 0
         ? `${best} moved the most: ${what(m)} ${diff > 0 ? 'rose' : 'fell'} from ${fmt(at(prev, best), m)} in ${prev} to ${fmt(at(cur, best), m)} in ${cur}.`
         : `Compares ${what(m)} in ${prev} and ${cur} for each ${dim}.`,
-      why: `${dim} has ${all.size} groups, and ${prev} and ${cur} are the last two whole ${r.period}s in the data.`,
       labels: groups,
       series: [prev, cur].map((p) => ({ name: p, values: groups.map((g) => at(p, g)) })),
       signal: clamp01(Math.abs(overall ?? 0) / 50),
@@ -583,7 +559,6 @@ const multiBar: Builder = (rows, r) => {
     insight: leaderB === groups[0]
       ? `${groups[0]} leads on both ${what(a)} and ${what(b)}.`
       : `${groups[0]} leads on ${what(a)}, but ${leaderB} leads on ${what(b)}.`,
-    why: `Puts ${a.name} and ${b.name} side by side for each ${dim}.`,
     labels: groups,
     series: [
       { name: a.name, values: groups.map((g) => ga.get(g) ?? 0) },
@@ -608,7 +583,6 @@ const doughnut: Builder = (rows, r) => {
     title: `Share of ${what(m)} by ${dim}`,
     insight: `${slices[0].label} makes up ${pct(slices[0].value, whole)}% of ${what(m)}.` +
       (totals.size > 3 ? ` The top 3 together make up ${pct(top3, whole)}%.` : ''),
-    why: `${cap(what(m))} adds up to a total, and ${dim} splits it into ${totals.size} groups.`,
     labels: slices.map((s) => s.label),
     series: [{ name: m?.name ?? 'Records', values: slices.map((s) => s.value) }],
     signal: standout(slices[0].value / whole, totals.size),
@@ -625,7 +599,6 @@ const halfDoughnut: Builder = (rows, r) => {
   return {
     title: `${v.name} against ${t.name}`,
     insight: `${v.name} reached ${pct(actual, target)}% of ${t.name} (${fmt(actual, v)} of ${fmt(target, t)}).`,
-    why: `${t.name} looks like a target for ${v.name}, so progress against it is shown.`,
     labels: ['Actual', 'Target'],
     series: [{ name: v.name, values: [actual, target] }],
     signal: 0.8,
@@ -658,9 +631,8 @@ const waterfall: Builder = (rows, r) => {
   values.push(end)
   const names = cuts.map((c) => c.name)
   return {
-    title: `From ${rev.name} to ${endName}`,
+    title: `Where does ${rev.name} go?`,
     insight: `${listing(names)} ${names.length > 1 ? 'take' : 'takes'} ${pct(taken, revenue)}% of ${rev.name}, leaving ${pct(end, revenue)}% as ${profit?.name ?? 'what remains'}.`,
-    why: `${rev.name} and ${listing(names)} are all in the data, so ${rev.name} can be traced down to ${profit?.name ?? 'what remains'}.`,
     labels,
     series: [{ name: 'Change', values }],
     signal: 0.8,
@@ -695,47 +667,10 @@ const heatmap: Builder = (rows, r) => {
   return {
     title: `${cap(what(m))} by ${dx} and ${dy}`,
     insight: `${best.x} × ${best.y} has the highest ${what(m)} (${fmt(best.v, m)}).`,
-    why: `${dx} and ${dy} together show where ${what(m)} is concentrated.`,
     labels: gx,
     series,
     signal: mean ? clamp01(sd / Math.abs(mean)) : 0,
     groups: gx.length,
-  }
-}
-
-// 3 to 8 measures for the largest few groups. Each axis is scaled so the top group scores 100.
-const radar: Builder = (rows, r) => {
-  const dim = r.dims[0]
-  const keys = keysOf(rows, dim)
-  // Largest groups only; a group of 2 rows (often a typo like "Nrth") would win on averages by luck.
-  const counts = group(keys, null, 'count')
-  const groups = ranked(counts).filter((g) => counts.get(g)! >= MIN_PAIRS).slice(0, MAX_RADAR_GROUPS)
-  if (groups.length < 2) return null
-  const leads = new Map<string, number>()
-  let spread = 0
-  const axes = r.measures.map((m) => {
-    const g = group(keys, numbers(rows, m.name), m.agg)
-    const vals = groups.map((k) => g.get(k) ?? 0)
-    const high = Math.max(...vals), low = Math.min(...vals)
-    const scale = Math.max(...vals.map(Math.abs))
-    const leader = groups[vals.indexOf(high)]
-    leads.set(leader, (leads.get(leader) ?? 0) + 1)
-    spread += scale ? (high - low) / scale : 0
-    return vals.map((v) => (scale ? Math.round((v / scale) * 100) : 0))
-  })
-  const topLeader = ranked(leads)[0]
-  const k = leads.get(topLeader)!
-  const n = r.measures.length
-  return {
-    title: `${dim} across ${n} measures`,
-    insight: k >= 2
-      ? `${topLeader} leads on ${k} of ${n} measures.`
-      : `No single ${dim} leads on more than one measure.`,
-    why: `${n} measures are compared for the ${groups.length} largest ${dim} groups; each axis is scaled so the top group scores 100.`,
-    labels: r.measures.map((m) => m.name),
-    series: groups.map((g, gi) => ({ name: g, values: axes.map((axis) => axis[gi]) })),
-    format: 'number',
-    signal: clamp01(spread / n),
   }
 }
 
@@ -759,7 +694,6 @@ const scatter: Builder = (rows, r) => {
     title: `${ym.name} vs ${xm.name}`,
     insight: `${xm.name} and ${ym.name} ${f.r > 0 ? 'tend to rise together' : 'move in opposite directions'} (r = ${rText}). ` +
       `Each extra 1 of ${xm.name} goes with about ${fmt(Math.abs(f.slope), ym)} ${f.slope > 0 ? 'more' : 'less'} ${ym.name}.`,
-    why: `${xm.name} and ${ym.name} are correlated (r = ${rText}), so the pair is plotted with a trendline.`,
     labels: [],
     series: [],
     points,
@@ -785,7 +719,6 @@ const histogram: Builder = (rows, r) => {
   return {
     title: `Distribution of ${m.name}`,
     insight: `The most common range for ${m.name} is ${labels[top]} (${pct(counts[top], values.length)}% of values).`,
-    why: `Shows how ${m.name} values are spread and whether a few large values dominate.`,
     labels,
     series: [{ name: 'Rows', values: counts }],
     format: 'number',
@@ -814,7 +747,6 @@ const completeness: Builder = (rows, r) => {
     title: 'Missing values by column',
     insight: `${gaps[0].name} is missing in ${share(gaps[0])}% of rows` +
       (others ? `; ${others} other ${others > 1 ? 'columns also have' : 'column also has'} gaps.` : '.'),
-    why: `${gaps.length} ${gaps.length > 1 ? 'columns have' : 'column has'} empty cells, which can make totals look lower than they are.`,
     labels: gaps.map((g) => g.name),
     series: [{ name: 'Missing', values: gaps.map(share) }],
     format: 'percent',
@@ -823,8 +755,8 @@ const completeness: Builder = (rows, r) => {
 }
 
 const BUILDERS: Record<ChartKind, Builder> = {
-  stackedLine, multiBar, multiXAxisLine, doughnut, halfDoughnut, radar,
-  candlestick, waterfall, heatmap, scatter, histogram, completeness,
+  stackedLine, multiBar, multiXAxisLine, line, ranked: rankedBars, doughnut, halfDoughnut,
+  waterfall, heatmap, scatter, histogram, completeness,
 }
 
 // ---------- Step 1: column roles ----------
@@ -980,9 +912,6 @@ function candidates(a: Analysis): Recipe[] {
     }
     // This year vs last year needs data in two calendar years.
     if (a.spanDays > 90) for (const m of top.slice(0, 2)) add('multiXAxisLine', [m], [], a.date, 'month')
-    // Candlestick: prices suit it best (an averaged money column), otherwise the main measure.
-    const candle = ind.find((m) => m.ref.agg === 'avg' && m.ref.format === 'money') ?? ind[0]
-    if (candle) add('candlestick', [candle], [], a.date, a.spanDays > 90 ? 'month' : 'week')
     // Each group's total in the last two whole periods.
     for (const m of top.slice(0, 2)) for (const d of a.dims.slice(0, 3)) add('multiBar', [m], [d.name], a.date, a.period)
   }
@@ -999,7 +928,13 @@ function candidates(a: Analysis): Recipe[] {
   for (const t of a.measures.filter(isTarget)) {
     const words = tokenize(t.ref.name).filter((w) => !TARGET_WORDS.includes(w))
     const values = a.measures.filter((m) => !isTarget(m) && m.ref.format === t.ref.format)
-    const v = values.find((m) => tokenize(m.ref.name).some((w) => words.includes(w))) ?? values[0]
+    // shortcut: with no shared word, only a total of a believable size is paired (30% to 300% of the
+    // target), so a goal that is barely started goes unshown. Let the user pick the pair if that matters.
+    const believable = (m: Measure) => {
+      const share = total(m.values, m.ref.agg) / total(t.values, t.ref.agg)
+      return share >= 0.3 && share <= 3
+    }
+    const v = values.find((m) => tokenize(m.ref.name).some((w) => words.includes(w))) ?? values.find(believable)
     if (v) add('halfDoughnut', [v, t], [])
   }
 
@@ -1018,9 +953,6 @@ function candidates(a: Analysis): Recipe[] {
   for (let i = 0; i < heat.length; i++) {
     for (let j = i + 1; j < heat.length; j++) add('heatmap', [ind[0]], [heat[i].name, heat[j].name])
   }
-
-  // Radar: 3 to 8 measures for a grouping with a few large groups.
-  if (ind.length >= 3) for (const d of a.dims.slice(0, 3)) add('radar', ind.slice(0, MAX_RADAR_MEASURES), [d.name])
 
   // Scatter for the most strongly related pairs (calculated columns were already set aside).
   const pairs = [...a.related].sort((x, y) => Math.abs(y.r) - Math.abs(x.r)).slice(0, 3)
@@ -1059,7 +991,7 @@ function toSpec(r: Recipe, built: Built, score: number): ChartSpec {
   return {
     kind: r.kind, date: r.date, period: r.period, measures: r.measures, dims: r.dims,
     // signal and groups were only needed for the score, so they are left out
-    title: built.title, insight: built.insight, why: built.why, note: built.note,
+    title: built.title, insight: built.insight, note: built.note,
     labels: built.labels, series: built.series, points: built.points, r: built.r, trend: built.trend,
     id: [r.kind, r.date, ...r.measures.map((x) => x.name), ...(r.kind === 'completeness' ? [] : r.dims)].filter(Boolean).join('-'),
     section: SECTION_OF[r.kind],
@@ -1078,7 +1010,7 @@ function pickDiverse(items: ChartSpec[], limit: number): ChartSpec[] {
   const traitsOf = (c: ChartSpec) => [
     `kind:${c.kind}`,
     ...(c.kind === 'completeness' ? [] : c.dims.map((d) => `dim:${d}`)),
-    // Only the main measure: a radar over 6 measures shouldn't pay six times.
+    // Only the main measure: a waterfall over 4 measures should not pay four times.
     ...c.measures.slice(0, 1).map((m) => `m:${m.name}`),
     `cols:${[c.date ?? '', ...c.measures.map((m) => m.name), ...c.dims].sort().join('|')}`,
   ]
@@ -1101,54 +1033,95 @@ function pickDiverse(items: ChartSpec[], limit: number): ChartSpec[] {
 
 // ---------- KPIs ----------
 
-function buildKpis(a: Analysis): Kpi[] {
-  const { rows } = a
-  const tl = a.date && a.period ? timeline(rows, a.date, a.period) : null
-  // The last two whole periods give the change badge.
-  const [prev, cur] = tl && tl.whole.length >= 2 ? tl.whole.slice(-2) : []
-  const change = (values: (number | null)[] | null, agg: Agg) => {
-    if (!tl || !prev) return {}
-    const g = group(tl.keys, values, agg)
-    const c = pctChange(g.get(prev) ?? 0, g.get(cur) ?? 0)
-    return c === null ? {} : { change: c, changeLabel: `vs ${prev}` }
-  }
+// The measure the page leads with: revenue, else profit, else the first total.
+function mainMeasure(measures: Measure[]): Measure | undefined {
+  const usable = measures.filter((m) => !nameHas(m.ref.name, TARGET_WORDS))
+  return (
+    usable.find((m) => nameHas(m.ref.name, REVENUE_WORDS)) ??
+    usable.find((m) => nameHas(m.ref.name, PROFIT_WORDS)) ??
+    usable.find((m) => m.ref.agg === 'sum') ??
+    usable[0]
+  )
+}
 
-  const kpis: Kpi[] = [{ id: 'kpi-rows', label: 'Records', value: rows.length, format: 'number', ...change(null, 'count') }]
-  for (const m of a.measures.slice(0, MAX_KPI_MEASURES)) {
-    const present = m.values.filter((v) => v !== null).length
-    kpis.push({
+// Up to three cards: the main measure, then profit and cost, then whatever else there is.
+// A file with nothing to add up gets one record count instead.
+function buildKpis(a: Analysis): Kpi[] {
+  const main = mainMeasure(a.measures)
+  const rank = (m: Measure) =>
+    m === main ? 0
+      : nameHas(m.ref.name, TARGET_WORDS) ? 4
+      : nameHas(m.ref.name, COST_WORDS) ? 2
+      : nameHas(m.ref.name, PROFIT_WORDS) ? 1 : 3
+  const kpis: Kpi[] = [...a.measures]
+    .sort((x, y) => rank(x) - rank(y))
+    .slice(0, MAX_KPI_CARDS)
+    .map((m) => ({
       id: `kpi-${m.ref.name}`,
       label: `${aggWord(m.ref.agg)} ${m.ref.name}`,
-      value: total(m.values, m.ref.agg),
+      value: 0,
       format: m.ref.format,
       currency: m.ref.currency,
       measure: m.ref,
-      detail: present < rows.length ? `${rows.length - present} missing values` : undefined,
-      ...change(m.values, m.ref.agg),
-    })
-  }
-  return kpis
+    }))
+  if (!kpis.length) kpis.push({ id: 'kpi-rows', label: 'Records', value: 0, format: 'number' })
+  return refreshKpis(kpis, a.rows, { date: a.date })
 }
 
 // ---------- Step 4: the plan ----------
 
 export function planDashboard(dataset: CleanedDataset): DashboardPlan {
   const a = analyse(dataset)
-  const all: ChartSpec[] = []
   const seen = new Set<string>()
-  for (const recipe of candidates(a)) {
+  const make = (recipe: Recipe): ChartSpec | null => {
     const built = BUILDERS[recipe.kind](a.rows, recipe)
-    if (!built) continue
+    if (!built) return null
     const mainRank = a.measures.findIndex((m) => m.ref.name === recipe.measures[0]?.name)
-    const spec = toSpec(recipe, built, scoreOf(recipe.kind, built, filledShare(a.rows, recipe), Math.max(0, mainRank)))
-    if (seen.has(spec.id)) continue
+    return toSpec(recipe, built, scoreOf(recipe.kind, built, filledShare(a.rows, recipe), Math.max(0, mainRank)))
+  }
+  const all: ChartSpec[] = []
+  for (const recipe of candidates(a)) {
+    const spec = make(recipe)
+    if (!spec || seen.has(spec.id)) continue
     seen.add(spec.id)
     all.push(spec)
   }
-  const kept = pickDiverse(all, MAX_CHARTS)
+
+  const main = mainMeasure(a.measures)?.ref
+  const featured: ChartSpec[] = []
+  if (main) {
+    const base = { measures: [main], dims: [] as string[] }
+    const trend = a.date && a.period
+      ? make({ ...base, kind: 'multiXAxisLine', date: a.date, period: 'month' }) ??
+        make({ ...base, kind: 'line', date: a.date, period: a.period })
+      : null
+    // The most detailed grouping that still reads well.
+    const dim = [...a.dims].filter((d) => d.groups <= 30).sort((x, y) => y.groups - x.groups)[0] ?? a.dims[0]
+    const drivers = dim ? make({ ...base, kind: 'ranked', dims: [dim.name] }) : make({ ...base, kind: 'histogram' })
+    const flow = all.find((c) => c.kind === 'waterfall')
+    featured.push(...[trend, drivers, flow].filter((c): c is ChartSpec => !!c))
+  }
+
+  // One chart per template and set of groupings, preferring the main measure, so the list does not
+  // repeat itself for Cost, Profit and so on. Scatter plots differ by their pair, so all stay.
+  const keyOf = (c: ChartSpec) => (c.kind === 'scatter' ? c.id : [c.kind, c.date, ...c.dims].join('|'))
+  const taken = new Set(featured.map(keyOf))
+  for (const c of featured) if (c.kind === 'ranked') taken.add(['doughnut', undefined, ...c.dims].join('|'))
+  const isMain = (c: ChartSpec) => Number(c.measures[0]?.name === main?.name)
+  const rest = [...all]
+    .sort((x, y) => isMain(y) - isMain(x) || y.score - x.score)
+    .filter((c) => {
+      if (taken.has(keyOf(c))) return false
+      taken.add(keyOf(c))
+      return true
+    })
+  const kept = pickDiverse(rest, MAX_CHARTS - featured.length)
+  // Data without a main measure (or with too little for three) is topped up from the best of the rest.
+  featured.push(...kept.splice(0, Math.max(0, 3 - featured.length)))
   return {
     roles: a.roles,
     kpis: buildKpis(a),
+    featured,
     sections: SECTIONS
       .map((name) => ({ name, charts: kept.filter((c) => c.section === name) }))
       .filter((s) => s.charts.length > 0),
@@ -1179,32 +1152,94 @@ export function filterRows(rows: Row[], f: RowFilter): Row[] {
   })
 }
 
-// Works the KPI cards out again for the filtered rows. The cards stay the same; only the numbers
-// (and the period the change badge compares) follow the rows. `date` is plan.timeline.
-export function refreshKpis(kpis: Kpi[], rows: Row[], date?: string): Kpi[] {
-  let tl: Timeline | null = null
-  if (date) {
-    const days = daysOf(rows, date).filter((d): d is string => d !== null).sort()
-    if (days.length > 1 && days[0] !== days[days.length - 1]) {
-      tl = timeline(rows, date, periodFor((Date.parse(days[days.length - 1]) - Date.parse(days[0])) / DAY))
-    }
+// Is a rise in this card good news? Unknown measures (and the record count) stay neutral.
+export function changeTone(kpi: Kpi): 'good' | 'bad' | 'flat' {
+  const name = kpi.measure?.name
+  if (!name || !kpi.change) return 'flat'
+  if (nameHas(name, COST_WORDS) || nameHas(name, TAX_WORDS)) return kpi.change > 0 ? 'bad' : 'good'
+  if (nameHas(name, REVENUE_WORDS) || nameHas(name, PROFIT_WORDS)) return kpi.change > 0 ? 'good' : 'bad'
+  return 'flat'
+}
+
+type Comparison = { prev: Row[]; cur: Row[]; label: string }
+
+const isoOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
+const periodName = (key: string, p: Period) =>
+  p === 'month' ? monthLabel(key) : p === 'week' ? `week of ${key}` : key
+
+// No dates picked: the last two whole periods of the rows.
+function latestPeriods(rows: Row[], date: string): Comparison | null {
+  const days = daysOf(rows, date).filter((d): d is string => d !== null).sort()
+  if (days.length < 2 || days[0] === days[days.length - 1]) return null
+  const period = periodFor((Date.parse(days[days.length - 1]) - Date.parse(days[0])) / DAY)
+  const tl = timeline(rows, date, period)
+  if (!tl || tl.whole.length < 2) return null
+  const [prev, cur] = tl.whole.slice(-2)
+  return {
+    prev: rows.filter((_, i) => tl.keys[i] === prev),
+    cur: rows.filter((_, i) => tl.keys[i] === cur),
+    label: `${periodName(cur, period)} vs ${periodName(prev, period)}`,
   }
-  const [prev, cur] = tl && tl.whole.length >= 2 ? tl.whole.slice(-2) : []
-  const change = (values: (number | null)[] | null, agg: Agg) => {
-    if (!tl || !prev) return {}
-    const c = pctChange(group(tl.keys, values, agg).get(prev) ?? 0, group(tl.keys, values, agg).get(cur) ?? 0)
-    return c === null ? {} : { change: c, changeLabel: `vs ${prev}` }
+}
+
+// A whole month or year picked: it against the one before. Any other range, or a period the file
+// only partly covers, is not compared. `all` is the unfiltered file; `rows` ignores the dates.
+function pickedPeriods(all: Row[], rows: Row[], date: string, from: string, to: string): Comparison | null {
+  const start = new Date(from)
+  const y = start.getUTCFullYear(), m = start.getUTCMonth()
+  const months = [1, 12].find((n) => isoOf(Date.UTC(y, m + n, 0)) === to)
+  if (start.getUTCDate() !== 1 || !months) return null
+  const prevFrom = isoOf(Date.UTC(y, m - months, 1))
+  const days = daysOf(all, date).filter((d): d is string => d !== null).sort()
+  const slack = SLACK_DAYS[months === 1 ? 'month' : 'year'] * DAY
+  if (!days.length || Date.parse(days[0]) > Date.parse(prevFrom) + slack || Date.parse(days[days.length - 1]) < Date.parse(to) - slack) return null
+  const name = (iso: string) => {
+    if (months === 1) return monthLabel(iso)
+    return yearLabel(Number(iso.slice(0, 4)), iso.slice(5, 7) === '01' ? 'year' : 'fy')
+  }
+  const own = daysOf(rows, date)
+  const between = (a: string, b: string) => rows.filter((_, i) => own[i] !== null && own[i]! >= a && own[i]! <= b)
+  return {
+    prev: between(prevFrom, isoOf(Date.UTC(y, m, 0))),
+    cur: between(from, to),
+    label: `${name(from)} vs ${name(prevFrom)}`,
+  }
+}
+
+// Works the KPI cards out for the filtered rows. The cards stay the same; only the numbers and
+// the periods the change badge compares follow the filter.
+export function refreshKpis(kpis: Kpi[], all: Row[], filter: RowFilter): Kpi[] {
+  const rows = filterRows(all, filter)
+  const { date, from, to } = filter
+  let cmp: Comparison | null = null
+  if (date) {
+    const undated = filterRows(all, { ...filter, from: undefined, to: undefined })
+    if (!from && !to) cmp = latestPeriods(undated, date)
+    else if (from && to) cmp = pickedPeriods(all, undated, date, from, to)
+  }
+  const change = (m?: MeasureRef) => {
+    if (!cmp) return {}
+    const of = (part: Row[]) => {
+      if (!m) return part.length
+      const values = numbers(part, m.name)
+      return values.some((v) => v !== null) ? total(values, m.agg) : null
+    }
+    const before = of(cmp.prev), after = of(cmp.cur)
+    if (before === null || after === null || !cmp.cur.length) return {}
+    const c = pctChange(before, after)
+    return c === null ? {} : { change: c, changeLabel: cmp.label }
   }
   return kpis.map((k) => {
     const { change: _c, changeLabel: _l, detail: _d, ...rest } = k
-    if (!k.measure) return { ...rest, value: rows.length, ...change(null, 'count') }
+    if (!k.measure) return { ...rest, value: rows.length, ...change() }
     const values = numbers(rows, k.measure.name)
     const present = values.filter((v) => v !== null).length
     return {
       ...rest,
       value: total(values, k.measure.agg),
       detail: present < rows.length ? `${rows.length - present} missing values` : undefined,
-      ...change(values, k.measure.agg),
+      ...change(k.measure),
     }
   })
 }
