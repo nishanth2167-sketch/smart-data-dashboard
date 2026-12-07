@@ -89,7 +89,7 @@ export function DashboardPage({ model, dataset, plan, period, search, onSearch =
         <SearchBox dataset={dataset} search={search} onSearch={onSearch} />
       </header>
 
-      <AutoCharts dataset={dataset} plan={plan} kpis={kpis} filter={filter} onChips={setChips} onClear={clearAll}>
+      <AutoCharts dataset={dataset} plan={plan} filter={filter} onChips={setChips} onClear={clearAll}>
         <div className="kpi-grid">
           {kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}
         </div>

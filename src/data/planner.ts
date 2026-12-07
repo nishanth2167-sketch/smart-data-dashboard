@@ -374,6 +374,9 @@ type Timeline = {
   note?: string
 }
 
+const periodName = (key: string, p: Period) =>
+  p === 'month' ? monthLabel(key) : p === 'week' ? `week of ${key}` : key
+
 // Splits a date column into periods and finds the partly covered ones at either end.
 // shortcut: assumes rows are spread through the period; a dataset with one row per month on the
 // 1st reads every last month as partial. Upgrade to a cadence check if that shows up.
@@ -398,7 +401,7 @@ function timeline(rows: Row[], date: string, period: Period): Timeline | null {
       keys,
       labels,
       whole: labels.filter((l) => !partial.includes(l)),
-      note: partial.length ? `${listing(partial)} ${partial.length > 1 ? 'are' : 'is'} only partly covered by the data.` : undefined,
+      note: partial.length ? `${listing(partial.map((k) => periodName(k, period)))} ${partial.length > 1 ? 'are' : 'is'} only partly covered by the data.` : undefined,
     }
   })
 }
@@ -441,7 +444,7 @@ const stackedLine: Builder = (rows, r) => {
       const c = pctChange(cells.get(a)?.get(g) ?? 0, cells.get(b)?.get(g) ?? 0)
       if (c !== null && (!best || c > best.c)) best = { g, c }
     }
-    if (best && best.c > 0) insight += ` ${best.g} grew fastest (${signed(best.c)} from ${a} to ${b}).`
+    if (best && best.c > 0) insight += ` ${best.g} grew fastest (${signed(best.c)} from ${periodName(a, r.period!)} to ${periodName(b, r.period!)}).`
   }
   return {
     title: `${cap(what(m))} by ${dim} over time`,
@@ -493,7 +496,7 @@ const line: Builder = (rows, r) => {
     title: `How is ${what(m)} changing?`,
     insight: c === null
       ? `${cap(what(m))} for each ${r.period} in the data.`
-      : `${cap(what(m))} went from ${fmt(by.get(a) ?? 0, m)} in ${a} to ${fmt(by.get(b) ?? 0, m)} in ${b} (${signed(c)}).`,
+      : `${cap(what(m))} went from ${fmt(by.get(a) ?? 0, m)} in ${periodName(a, r.period!)} to ${fmt(by.get(b) ?? 0, m)} in ${periodName(b, r.period!)} (${signed(c)}).`,
     note: tl.note,
     labels: tl.labels,
     series: [{ name: m.name, values: tl.labels.map((l) => by.get(l) ?? null) }],
@@ -536,6 +539,7 @@ const multiBar: Builder = (rows, r) => {
     const tl = timeline(rows, r.date, r.period!)
     if (!tl || tl.whole.length < 2) return null
     const [prev, cur] = tl.whole.slice(-2)
+    const [was, now] = [prev, cur].map((k) => periodName(k, r.period!))
     const values = numbers(rows, m.name)
     const all = group(keys, values, m.agg)
     const groups = shownGroups(all, MAX_BAR_GROUPS)
@@ -551,12 +555,12 @@ const multiBar: Builder = (rows, r) => {
     const sumAt = (p: string) => groups.reduce((s, g) => s + at(p, g), 0)
     const overall = pctChange(sumAt(prev), sumAt(cur))
     return {
-      title: `${cap(what(m))} by ${all.size > groups.length ? `${timeOrder(groups) ? 'latest' : 'top'} ${groups.length} ` : ''}${dim}: ${cur} vs ${prev}`,
+      title: `${cap(what(m))} by ${all.size > groups.length ? `${timeOrder(groups) ? 'latest' : 'top'} ${groups.length} ` : ''}${dim}: ${now} vs ${was}`,
       insight: diff !== 0
-        ? `${best} moved the most: ${what(m)} ${diff > 0 ? 'rose' : 'fell'} from ${fmt(at(prev, best), m)} in ${prev} to ${fmt(at(cur, best), m)} in ${cur}.`
-        : `Compares ${what(m)} in ${prev} and ${cur} for each ${dim}.`,
+        ? `${best} moved the most: ${what(m)} ${diff > 0 ? 'rose' : 'fell'} from ${fmt(at(prev, best), m)} in ${was} to ${fmt(at(cur, best), m)} in ${now}.`
+        : `Compares ${what(m)} in ${was} and ${now} for each ${dim}.`,
       labels: groups,
-      series: [prev, cur].map((p) => ({ name: p, values: groups.map((g) => at(p, g)) })),
+      series: [prev, cur].map((p) => ({ name: periodName(p, r.period!), values: groups.map((g) => at(p, g)) })),
       signal: clamp01(Math.abs(overall ?? 0) / 50),
       groups: all.size,
     }
@@ -1187,9 +1191,6 @@ export function changeTone(kpi: Kpi): 'good' | 'bad' | 'flat' {
 type Comparison = { prev: Row[]; cur: Row[]; label: string }
 
 const isoOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
-
-const periodName = (key: string, p: Period) =>
-  p === 'month' ? monthLabel(key) : p === 'week' ? `week of ${key}` : key
 
 // No dates picked: the last two whole periods of the rows.
 function latestPeriods(rows: Row[], date: string): Comparison | null {

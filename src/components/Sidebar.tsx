@@ -34,7 +34,7 @@ export function Sidebar({ pages, activePage, availability, onNavigate }: Sidebar
                 <motion.span
                   layoutId="nav-active-bg"
                   className="nav-active-bg"
-                  transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
                 />
               )}
               <span className="nav-icon" aria-hidden="true"><Icon name={page.icon} /></span>

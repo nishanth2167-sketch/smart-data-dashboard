@@ -52,6 +52,21 @@ describe('change colours', () => {
   })
 })
 
+describe('second trend', () => {
+  it('stays reachable under "more" once', () => {
+    const rows = Array.from({ length: 365 }, (_, i) => {
+      const day = new Date(Date.UTC(2023, 0, 1) + i * 2 * 86_400_000).toISOString().slice(0, 10)
+      return [day, ['A', 'B', 'C'][i % 3], 100 + ((i * 37) % 90), 20 + ((i * 11) % 70)]
+    })
+    const data = cleanTable({ matrix: [['Date', 'Team', 'Revenue', 'Cost'], ...rows] }, 't.csv')
+    const p = planDashboard(data)
+    const { main, rest } = arrangeCharts(p, data.rows)
+    const trends = [...main, ...rest.flatMap((s) => s.charts)].filter((c) => (c.kind === 'multiXAxisLine' || c.kind === 'line') && c.measures[0].name === p.kpis[1].measure?.name)
+    expect(trends).toHaveLength(1)
+    expect(main).not.toContain(trends[0])
+  })
+})
+
 describe('ranked bar scale', () => {
   const spec = {
     ...plan.featured.find((c) => c.kind === 'ranked')!,
@@ -65,8 +80,8 @@ describe('ranked bar scale', () => {
     expect(100 / option.xAxis.max).toBeLessThan(1)
   })
 
-  it('draws no track, bar or tick for "Other"', () => {
-    expect(option.series.map((s) => s.data[2].value)).toEqual([null, null, null, null])
+  it('draws no track or bar for "Other"', () => {
+    expect(option.series.map((s) => s.data[2].value)).toEqual([null, null])
   })
 })
 

@@ -11,7 +11,7 @@ import {
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { CleanedDataset } from '../data/cleaning'
-import { filterRows, formatValue, groupChanges, refreshChart, type ChartSpec, type DashboardPlan, type Kpi, type RowFilter } from '../data/planner'
+import { filterRows, groupChanges, refreshChart, type ChartSpec, type DashboardPlan, type RowFilter } from '../data/planner'
 import { arrangeCharts, isTrend, pillText, topSix } from './arrange'
 import { timeOrder } from '../data/periods'
 import { EmptyState } from './EmptyState'
@@ -63,23 +63,10 @@ type Extra = {
   title?: string // a plainer question for the three main charts
   pills?: (Pill | undefined)[]
   compared?: string // the periods those changes compare
-  // The trend's two halves: a total each, and a second measure's own trend when there is one.
-  split?: { totals: [label: string, value: string][]; second: ChartSpec | null }
 }
 
-function Plot({ spec, label, pills, second }: { spec: ChartSpec; label: string; pills?: Extra['pills']; second?: boolean }) {
-  const option = useMemo(() => optionFor(spec, pills, second), [spec, pills, second])
-  return <EChart option={option} label={label} />
-}
-
-const Total = ({ of: [name, value] }: { of: [string, string] }) => (
-  <p className="chart-total">
-    <span>{name}</span>
-    <strong>{value}</strong>
-  </p>
-)
-
-function ChartCard({ spec, title = spec.title, pills, compared, split }: { spec: ChartSpec } & Extra) {
+function ChartCard({ spec, title = spec.title, pills, compared }: { spec: ChartSpec } & Extra) {
+  const option = useMemo(() => optionFor(spec, pills), [spec, pills])
   const label = [title.endsWith('?') ? title : `${title}.`, spec.insight, compared && `Changes compare ${compared}.`].filter(Boolean).join(' ')
   return (
     <>
@@ -88,26 +75,9 @@ function ChartCard({ spec, title = spec.title, pills, compared, split }: { spec:
           <h3>{title}</h3>
         </div>
       </header>
-      <p className="ac-insight">{spec.insight}{compared && ` Change: ${compared}.`}</p>
-      {split ? (
-        <div className={`chart-split${split.second ? ' two' : ''}`}>
-          <div>
-            <div className="chart-totals">
-              <Total of={split.totals[0]} />
-              {!split.second && <Total of={split.totals[1]} />}
-            </div>
-            <Plot spec={spec} label={label} />
-          </div>
-          {split.second && (
-            <div>
-              <div className="chart-totals"><Total of={split.totals[1]} /></div>
-              <Plot spec={split.second} label={`${split.second.title} ${split.second.insight}`} second />
-            </div>
-          )}
-        </div>
-      ) : (
-        <Plot spec={spec} label={label} pills={pills} />
-      )}
+      <p className="ac-insight">{spec.insight}</p>
+      {compared && <p className="ac-compared">Changes: {compared}</p>}
+      <EChart option={option} label={label} />
       {spec.note && <p className="ac-note">{spec.note}</p>}
     </>
   )
@@ -116,10 +86,9 @@ function ChartCard({ spec, title = spec.title, pills, compared, split }: { spec:
 // ---------- The whole chart area ----------
 
 // The page owns the filter, so the cards (passed in as children) and the charts always agree.
-export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, children }: {
+export function AutoCharts({ dataset, plan, filter, onChips, onClear, children }: {
   dataset: CleanedDataset
   plan: DashboardPlan
-  kpis: Kpi[] // the filtered cards, reused above the trend
   filter: RowFilter
   onChips: (chip: Chips) => void
   onClear: () => void // resets chips, search and period
@@ -150,7 +119,7 @@ export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, chil
   const [open, setOpen] = useState(false)
   const filtered = rows !== dataset.rows
   const rebuild = (c: ChartSpec) => ({ plan: c, shown: filtered ? refreshChart(c, rows) : c })
-  const layout = useMemo(() => arrangeCharts(plan), [plan])
+  const layout = useMemo(() => arrangeCharts(plan, dataset.rows), [plan, dataset])
   const main = useMemo(() => layout.main.map(rebuild), [layout, rows]) // eslint-disable-line react-hooks/exhaustive-deps
   const sections = useMemo(
     () => (open ? layout.rest.map((s) => ({ name: s.name, charts: s.charts.map(rebuild) })) : []),
@@ -162,17 +131,8 @@ export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, chil
   const dressed = useMemo(() => main.map(({ plan: c, shown }) => {
     const extra: Extra = {}
     let spec = shown
-    if (c.kind === 'multiXAxisLine' || c.kind === 'line') {
-      extra.title = `How is ${c.measures[0].name} changing?`
-      const [first, second] = kpis
-      const total = (k: Kpi): [string, string] => [k.label, formatValue(k.value, k.format, k.currency)]
-      // The second card's measure gets its own trend, built by the planner like the first.
-      const other = second?.measure && second.measure.name !== c.measures[0].name
-        ? refreshChart({ ...c, id: `${c.id}-2`, measures: [second.measure] }, rows)
-        : null
-      extra.split = { totals: [total(first), second ? total(second) : ['Records', rows.length.toLocaleString('en-US')]], second: other }
-    }
-    if (c.kind === 'multiBar') extra.title = `How do the measures compare by ${c.dims[0]}?`
+    if (c.kind === 'multiXAxisLine' || c.kind === 'line') extra.title = `How is ${c.measures[0].name} changing?`
+    if (c.kind === 'multiBar') extra.title = `How do ${c.measures.map((m) => m.name).join(' and ')} compare by ${c.dims[0]}?`
     if (spec?.kind === 'ranked') {
       spec = topSix(spec)
       const found = groupChanges(spec.measures[0], spec.dims[0], dataset.rows, filter)
@@ -186,10 +146,10 @@ export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, chil
       }
     }
     return { plan: c, shown: spec, extra }
-  }), [main, kpis, rows, dataset, filter])
+  }), [main, dataset, filter])
 
   const card = ({ plan: c, shown, extra }: ReturnType<typeof rebuild> & { extra?: Extra }, wide: boolean) => (
-    <article key={c.id} className={`chart-card${wide ? ' wide' : ''}`}>
+    <article key={c.id} className={`chart-card${wide ? ' wide' : ''}${isTrend(c) ? ' trend' : ''}`}>
       {shown ? (
         <ChartCard spec={shown} {...extra} />
       ) : (

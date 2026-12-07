@@ -124,7 +124,7 @@ describe('planDashboard over time', () => {
     // Last row is 2024-05-09: May is barely covered.
     const plan = planDashboard(fromRows(['Date', 'Sales'], rows))
     const [trend] = byKind(plan, 'line')
-    expect(trend.note).toBe('2024-05 is only partly covered by the data.')
+    expect(trend.note).toBe('May 2024 is only partly covered by the data.')
     expect(plan.kpis.find((k) => k.label === 'Total Sales')?.changeLabel).toBe('Apr 2024 vs Mar 2024')
   })
 })

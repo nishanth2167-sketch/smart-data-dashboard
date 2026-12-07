@@ -1,7 +1,7 @@
 // Where the planner's charts go on screen. Nothing is recalculated here.
 
 import { isFolded, timeOrder } from '../data/periods'
-import type { ChartSpec, DashboardPlan, Section, SectionName } from '../data/planner'
+import { refreshChart, type ChartSpec, type DashboardPlan, type Section, type SectionName } from '../data/planner'
 
 const SECTION_ORDER: SectionName[] = ['Performance', 'Composition', 'Relationships', 'Distribution and quality']
 export const isTrend = (c: ChartSpec) => c.kind === 'multiXAxisLine' || c.kind === 'line' || c.kind === 'stackedLine'
@@ -9,7 +9,7 @@ const BARS_SHOWN = 6
 
 // The three on show: ranked bars, two measures side by side, then the trend. The side-by-side
 // chart comes from the planner's other picks; whatever it replaces moves under "more".
-export function arrangeCharts(plan: DashboardPlan): { main: ChartSpec[]; rest: Section[] } {
+export function arrangeCharts(plan: DashboardPlan, rows?: Parameters<typeof refreshChart>[1]): { main: ChartSpec[]; rest: Section[] } {
   const all = plan.sections.flatMap((s) => s.charts)
   const ranked = plan.featured.find((c) => c.kind === 'ranked')
   const trend = plan.featured.find(isTrend)
@@ -20,6 +20,13 @@ export function arrangeCharts(plan: DashboardPlan): { main: ChartSpec[]; rest: S
   const halves = [ranked, compare, ...others].filter((c): c is ChartSpec => !!c).slice(0, trend ? 2 : 3)
   const main = trend ? [...halves, trend] : halves
   const moved = plan.featured.filter((c) => !main.includes(c))
+  // The second headline measure keeps its own trend, one click away.
+  const measure = plan.kpis[1]?.measure
+  const charted = (c: ChartSpec) => isTrend(c) && !c.dims.length && c.measures[0]?.name === measure?.name
+  if (rows && trend && measure && ![...plan.featured, ...all].some(charted)) {
+    const second = refreshChart({ ...trend, id: `${trend.id}-2`, measures: [measure] }, rows)
+    if (second) moved.push(second)
+  }
   const rest = SECTION_ORDER.map((name) => ({
     name,
     charts: [
