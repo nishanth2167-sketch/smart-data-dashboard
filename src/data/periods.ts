@@ -106,3 +106,50 @@ export function periodLabel(p: Period): string {
     default: return 'All time'
   }
 }
+
+// ---------- Period names written as text ("Q1 FY25", "Jan-24", "2023") ----------
+
+const MONTH_WORDS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+const monthNumber = (word: string) =>
+  MONTH_WORDS.findIndex((m) => word === m || word === m.slice(0, 3) || (word === 'sept' && m === 'september')) + 1
+
+// A number that sorts a quarter, month or year by time, or null for any other text.
+export function timeRank(label: string): number | null {
+  const words = label
+    .trim()
+    .toLowerCase()
+    .replace(/(fy\s*'?\d{2,4})\s*[-–/]\s*\d{2,4}/, '$1') // "FY 2023–24" is the year 2023
+    .replace(/fy/, ' fy ')
+    .split(/[\s\-–_/.,'’]+/)
+    .filter(Boolean)
+  let year: number | undefined
+  let part: number | undefined // month number, or the last month of a quarter
+  let fy = false
+  const short: number[] = []
+  for (const word of words) {
+    if (word === 'fy') fy = true
+    else if (/^q[1-4]$/.test(word)) part = Number(word[1]) * 3
+    else if (monthNumber(word)) part = monthNumber(word)
+    else if (/^(19|20)\d\d$/.test(word)) year = Number(word)
+    else if (/^\d\d$/.test(word)) short.push(Number(word))
+    else return null
+  }
+  const [n] = short
+  if (short.length > 1) return null
+  if (n !== undefined) {
+    if (year === undefined && (fy || part !== undefined)) year = 2000 + n // "Jan-24", "Q1 FY25"
+    else if (year !== undefined && part === undefined && n >= 1 && n <= 12) part = n // "2024-03"
+    else if (year === undefined || n !== (year + 1) % 100) return null // else "2023-24"
+  }
+  return year === undefined && part === undefined ? null : (year ?? 0) * 100 + (part ?? 0)
+}
+
+// "Other" and "Earlier" are folded groups, not periods of their own.
+export const isFolded = (label: string) => label === 'Other' || label === 'Earlier'
+
+// The labels oldest first, when every one of them names a period; otherwise null.
+export function timeOrder(labels: string[]): string[] | null {
+  const named = labels.filter((l) => !isFolded(l))
+  if (named.length < 2 || named.some((l) => timeRank(l) === null)) return null
+  return named.sort((a, b) => timeRank(a)! - timeRank(b)!)
+}

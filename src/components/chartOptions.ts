@@ -2,6 +2,7 @@
 // One function per chart kind; the shared look (colours, axes, tooltip) is defined once at the top.
 
 import type { EChartsCoreOption } from 'echarts/core'
+import { isFolded } from '../data/periods'
 import { formatValue, type ChartSpec, type MeasureRef } from '../data/planner'
 
 // ---------- The look ----------
@@ -131,6 +132,7 @@ const multiXAxisLine = (spec: ChartSpec, second = false): EChartsCoreOption => {
   const [prev, cur] = spec.series
   return {
     ...base(spec, true),
+    legend: { ...(base(spec, true).legend as object), data: [prev.name, cur.name] },
     tooltip: hoverCard(spec, (month, year) => `${month} ${year}`),
     ...quietAxes(spec),
     series: [
@@ -334,8 +336,10 @@ const ROW_COLOURS = ['#4f9cf9', '#a66cf0', '#4ecdc4', BLUE, '#ffa552', '#6b9bf7'
 
 const ranked = (spec: ChartSpec, pills: (Pill | undefined)[] = []): EChartsCoreOption => {
   const values = spec.series[0].values as number[]
-  const max = Math.max(...values, 0) * 1.08 || 1
-  const colour = (i: number) => (spec.labels[i] === 'Other' ? '#b8c0cf' : ROW_COLOURS[i % ROW_COLOURS.length])
+  // "Other" is text only: as a sum of many it would dwarf the bars, so the scale is the largest named one.
+  const bars = values.map((v, i) => (isFolded(spec.labels[i]) ? null : v))
+  const max = Math.max(...bars.map((v) => v ?? 0), 0) * 1.08 || 1
+  const colour = (i: number) => ROW_COLOURS[i % ROW_COLOURS.length]
   const rows = {
     type: 'category', data: spec.labels, inverse: true,
     axisLine: { show: false }, axisTick: { show: false },
@@ -344,8 +348,8 @@ const ranked = (spec: ChartSpec, pills: (Pill | undefined)[] = []): EChartsCoreO
   const change = (color: string) => ({ color, fontSize: 12, fontWeight: 500, width: 62, align: 'right' })
   // The gap and the tick are extra pieces stacked on the bar.
   const piece = (size: number, filled: boolean) => ({
-    type: 'bar', stack: 'row', silent: true, tooltip: { show: false },
-    data: values.map((v, i) => ({ value: v > 0 ? size : 0, itemStyle: { color: filled ? colour(i) : '#fff' } })),
+    type: 'bar', stack: 'row', z: 3, barGap: '-100%', silent: true, tooltip: { show: false },
+    data: bars.map((v, i) => ({ value: v === null ? null : v > 0 ? size : 0, itemStyle: { color: filled ? colour(i) : '#fff' } })),
   })
   return {
     ...base(spec, false),
@@ -373,13 +377,18 @@ const ranked = (spec: ChartSpec, pills: (Pill | undefined)[] = []): EChartsCoreO
     ],
     series: [
       {
+        // The track: its own series behind the bar, so a row without a bar has no empty track either.
+        type: 'bar', silent: true, tooltip: { show: false }, z: 1, barWidth: 15, barGap: '-100%',
+        data: bars.map((v) => ({ value: v === null ? null : max * 1.02, itemStyle: { color: TRACK, borderRadius: 4 } })),
+      },
+      {
         type: 'bar',
         stack: 'row',
+        z: 3,
         name: spec.series[0].name,
         barWidth: 15,
-        showBackground: true,
-        backgroundStyle: { color: TRACK, borderRadius: 4 },
-        data: values.map((v, i) => ({ value: v, itemStyle: { color: colour(i), borderRadius: 4 } })),
+        barGap: '-100%',
+        data: bars.map((v, i) => ({ value: v, itemStyle: { color: colour(i), borderRadius: 4 } })),
         itemStyle: {
           decal: { symbol: 'rect', color: 'rgba(255, 255, 255, 0.18)', dashArrayX: [1, 0], dashArrayY: [3, 4], rotation: -Math.PI / 4 },
         },

@@ -12,7 +12,8 @@ import {
 import { CanvasRenderer } from 'echarts/renderers'
 import type { CleanedDataset } from '../data/cleaning'
 import { filterRows, formatValue, groupChanges, refreshChart, type ChartSpec, type DashboardPlan, type Kpi, type RowFilter } from '../data/planner'
-import { arrangeCharts, isTrend, topSix } from './arrange'
+import { arrangeCharts, isTrend, pillText, topSix } from './arrange'
+import { timeOrder } from '../data/periods'
 import { EmptyState } from './EmptyState'
 import { optionFor, type Pill } from './chartOptions'
 
@@ -137,7 +138,7 @@ export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, chil
       }
       if (values.size > MAX_CHIPS || (best && values.size >= best.values.length)) continue
       if (role.role === 'flag' && best) continue
-      best = { dim: role.name, values: [...values].sort() }
+      best = { dim: role.name, values: timeOrder([...values]) ?? [...values].sort() }
     }
     return best
   }, [dataset, plan.roles])
@@ -180,8 +181,7 @@ export function AutoCharts({ dataset, plan, kpis, filter, onChips, onClear, chil
         extra.pills = spec.labels.map((name) => {
           const hit = found.changes.get(name)
           if (!hit) return undefined
-          const sign = hit.change > 0 ? '+' : hit.change < 0 ? '−' : ''
-          return { tone: hit.tone, text: `(${sign}${Math.abs(hit.change)}%)` }
+          return { tone: hit.tone, text: pillText(hit.change) }
         })
       }
     }

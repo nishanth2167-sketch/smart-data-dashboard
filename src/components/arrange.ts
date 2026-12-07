@@ -1,5 +1,6 @@
 // Where the planner's charts go on screen. Nothing is recalculated here.
 
+import { isFolded, timeOrder } from '../data/periods'
 import type { ChartSpec, DashboardPlan, Section, SectionName } from '../data/planner'
 
 const SECTION_ORDER: SectionName[] = ['Performance', 'Composition', 'Relationships', 'Distribution and quality']
@@ -29,15 +30,33 @@ export function arrangeCharts(plan: DashboardPlan): { main: ChartSpec[]; rest: S
   return { main, rest }
 }
 
-// The ranked bars show the top 6; totals fold everything after them into "Other".
+// The ranked bars show 6 groups: the biggest, then "Other"; periods show the latest, after "Earlier".
 export function topSix(spec: ChartSpec): ChartSpec {
-  if (spec.labels.length <= BARS_SHOWN) return spec
   const values = spec.series[0].values as number[]
-  const adds = spec.measures[0].agg === 'sum'
-  const rest = values.slice(BARS_SHOWN).reduce((s, v) => s + v, 0)
-  return {
-    ...spec,
-    labels: [...spec.labels.slice(0, BARS_SHOWN), ...(adds ? ['Other'] : [])],
-    series: [{ ...spec.series[0], values: [...values.slice(0, BARS_SHOWN), ...(adds ? [rest] : [])] }],
+  const named = spec.labels.map((_, i) => i).filter((i) => !isFolded(spec.labels[i]))
+  if (named.length <= BARS_SHOWN) return spec
+  const time = !!timeOrder(spec.labels)
+  const kept = time ? named.slice(-BARS_SHOWN) : named.slice(0, BARS_SHOWN)
+  const rest = values.reduce((s, v, i) => (kept.includes(i) ? s : s + v), 0)
+  const labels = kept.map((i) => spec.labels[i])
+  const shown = kept.map((i) => values[i])
+  // Averages can't be added up, so what is left over is simply not shown.
+  if (spec.measures[0].agg === 'sum') {
+    if (time) {
+      labels.unshift('Earlier')
+      shown.unshift(rest)
+    } else {
+      labels.push('Other')
+      shown.push(rest)
+    }
   }
+  return { ...spec, labels, series: [{ ...spec.series[0], values: shown }] }
+}
+
+// The change beside a ranked bar. Big swings are capped: past +200% or −90% the exact figure says little.
+export function pillText(change: number): string {
+  if (change > 200) return '(>+200%)'
+  if (change < -90) return '(<−90%)'
+  const sign = change > 0 ? '+' : change < 0 ? '−' : ''
+  return `(${sign}${Math.abs(change)}%)`
 }

@@ -14,7 +14,7 @@
 import type { DataRow } from '../profiling'
 import type { CleanedColumn, CleanedDataset } from './cleaning'
 import { tokenize } from './parsers'
-import { monthLabel, yearLabel } from './periods'
+import { monthLabel, timeOrder, yearLabel } from './periods'
 import { SUM_WORDS, nameHas } from './semantic'
 
 // ---------- Types ----------
@@ -287,8 +287,21 @@ const ranked = (map: Map<string, number>) =>
 
 const sumOf = (map: Map<string, number>) => [...map.values()].reduce((s, v) => s + v, 0)
 
+// The groups a chart shows, in display order: periods run oldest to newest and keep the latest,
+// anything else is biggest first.
+const shownGroups = (map: Map<string, number>, limit = Infinity) =>
+  timeOrder([...map.keys()])?.slice(-limit) ?? ranked(map).slice(0, limit)
+
 // The top groups, with the rest folded into "Other" so slices still add up to the total.
+// Periods fold the oldest ones into "Earlier" instead, kept at the start.
 function topWithOther(map: Map<string, number>, limit: number) {
+  const time = timeOrder([...map.keys()])
+  if (time) {
+    const kept = time.length <= limit ? time : time.slice(-(limit - 1))
+    const bars = kept.map((label) => ({ label, value: map.get(label)! }))
+    const older = time.slice(0, time.length - kept.length).reduce((s, k) => s + map.get(k)!, 0)
+    return kept.length < time.length ? [{ label: 'Earlier', value: older }, ...bars] : bars
+  }
   const names = ranked(map)
   if (names.length <= limit) return names.map((label) => ({ label, value: map.get(label)! }))
   const top = names.slice(0, limit - 1).map((label) => ({ label, value: map.get(label)! }))
@@ -413,12 +426,13 @@ const stackedLine: Builder = (rows, r) => {
   const values = m ? numbers(rows, m.name) : null
   const keys = keysOf(rows, dim)
   const totals = group(keys, values, agg)
-  const groups = ranked(totals)
+  const groups = shownGroups(totals)
+  const leader = ranked(totals)[0]
   if (groups.length < 3 || groups.length > MAX_SLICES) return null
   const cells = group2(tl.keys, keys, values, agg)
 
-  const share = totals.get(groups[0])! / (sumOf(totals) || 1)
-  let insight = `${groups[0]} accounts for the largest share of ${what(m)} (${Math.round(share * 100)}%).`
+  const share = totals.get(leader)! / (sumOf(totals) || 1)
+  let insight = `${leader} accounts for the largest share of ${what(m)} (${Math.round(share * 100)}%).`
   // Fastest grower between the first and last whole periods.
   if (tl.whole.length >= 2) {
     const a = tl.whole[0], b = tl.whole[tl.whole.length - 1]
@@ -496,8 +510,9 @@ const rankedBars: Builder = (rows, r) => {
   const adds = m.agg === 'sum'
   const bars = adds
     ? topWithOther(totals, MAX_BAR_GROUPS + 1)
-    : ranked(totals).slice(0, MAX_BAR_GROUPS).map((label) => ({ label, value: totals.get(label)! }))
-  const top = bars[0]
+    : shownGroups(totals, MAX_BAR_GROUPS).map((label) => ({ label, value: totals.get(label)! }))
+  const leader = ranked(totals)[0]
+  const top = { label: leader, value: totals.get(leader)! }
   const whole = sumOf(totals)
   const share = adds && whole > 0 && [...totals.values()].every((v) => v >= 0) ? `, ${pct(top.value, whole)}% of the total` : ''
   return {
@@ -523,7 +538,7 @@ const multiBar: Builder = (rows, r) => {
     const [prev, cur] = tl.whole.slice(-2)
     const values = numbers(rows, m.name)
     const all = group(keys, values, m.agg)
-    const groups = ranked(all).slice(0, MAX_BAR_GROUPS)
+    const groups = shownGroups(all, MAX_BAR_GROUPS)
     if (groups.length < 2) return null
     const cells = group2(tl.keys, keys, values, m.agg)
     // The group that moved the most in absolute terms (percentages jump on tiny bases).
@@ -536,7 +551,7 @@ const multiBar: Builder = (rows, r) => {
     const sumAt = (p: string) => groups.reduce((s, g) => s + at(p, g), 0)
     const overall = pctChange(sumAt(prev), sumAt(cur))
     return {
-      title: `${cap(what(m))} by ${all.size > groups.length ? `top ${groups.length} ` : ''}${dim}: ${cur} vs ${prev}`,
+      title: `${cap(what(m))} by ${all.size > groups.length ? `${timeOrder(groups) ? 'latest' : 'top'} ${groups.length} ` : ''}${dim}: ${cur} vs ${prev}`,
       insight: diff !== 0
         ? `${best} moved the most: ${what(m)} ${diff > 0 ? 'rose' : 'fell'} from ${fmt(at(prev, best), m)} in ${prev} to ${fmt(at(cur, best), m)} in ${cur}.`
         : `Compares ${what(m)} in ${prev} and ${cur} for each ${dim}.`,
@@ -551,20 +566,21 @@ const multiBar: Builder = (rows, r) => {
   const [a, b] = r.measures
   const ga = group(keys, numbers(rows, a.name), a.agg)
   const gb = group(keys, numbers(rows, b.name), b.agg)
-  const groups = ranked(ga).slice(0, MAX_BAR_GROUPS)
+  const groups = shownGroups(ga, MAX_BAR_GROUPS)
   if (groups.length < 2) return null
-  const leaderB = ranked(new Map(groups.map((g) => [g, gb.get(g) ?? 0])))[0]
+  const leader = (by: Map<string, number>) => ranked(new Map(groups.map((g) => [g, by.get(g) ?? 0])))[0]
+  const leaderA = leader(ga), leaderB = leader(gb)
   return {
-    title: `${a.name} and ${b.name} by ${ga.size > groups.length ? `top ${groups.length} ` : ''}${dim}`,
-    insight: leaderB === groups[0]
-      ? `${groups[0]} leads on both ${what(a)} and ${what(b)}.`
-      : `${groups[0]} leads on ${what(a)}, but ${leaderB} leads on ${what(b)}.`,
+    title: `${a.name} and ${b.name} by ${ga.size > groups.length ? `${timeOrder(groups) ? 'latest' : 'top'} ${groups.length} ` : ''}${dim}`,
+    insight: leaderB === leaderA
+      ? `${leaderA} leads on both ${what(a)} and ${what(b)}.`
+      : `${leaderA} leads on ${what(a)}, but ${leaderB} leads on ${what(b)}.`,
     labels: groups,
     series: [
       { name: a.name, values: groups.map((g) => ga.get(g) ?? 0) },
       { name: b.name, values: groups.map((g) => gb.get(g) ?? 0) },
     ],
-    signal: leaderB === groups[0] ? 0.4 : 0.7,
+    signal: leaderB === leaderA ? 0.4 : 0.7,
     groups: ga.size,
   }
 }
@@ -578,14 +594,15 @@ const doughnut: Builder = (rows, r) => {
   const whole = sumOf(totals)
   if (whole <= 0) return null
   const slices = topWithOther(totals, MAX_SLICES)
+  const lead = ranked(totals)[0]
   const top3 = ranked(totals).slice(0, 3).reduce((s, k) => s + totals.get(k)!, 0)
   return {
     title: `Share of ${what(m)} by ${dim}`,
-    insight: `${slices[0].label} makes up ${pct(slices[0].value, whole)}% of ${what(m)}.` +
+    insight: `${lead} makes up ${pct(totals.get(lead)!, whole)}% of ${what(m)}.` +
       (totals.size > 3 ? ` The top 3 together make up ${pct(top3, whole)}%.` : ''),
     labels: slices.map((s) => s.label),
     series: [{ name: m?.name ?? 'Records', values: slices.map((s) => s.value) }],
-    signal: standout(slices[0].value / whole, totals.size),
+    signal: standout(totals.get(lead)! / whole, totals.size),
     groups: totals.size,
   }
 }
@@ -647,8 +664,8 @@ const heatmap: Builder = (rows, r) => {
   const agg: Agg = m ? m.agg : 'count'
   const values = m ? numbers(rows, m.name) : null
   const kx = keysOf(rows, dx), ky = keysOf(rows, dy)
-  const gx = ranked(group(kx, values, agg)).slice(0, MAX_HEAT_GROUPS)
-  const gy = ranked(group(ky, values, agg)).slice(0, MAX_HEAT_GROUPS)
+  const gx = shownGroups(group(kx, values, agg), MAX_HEAT_GROUPS)
+  const gy = shownGroups(group(ky, values, agg), MAX_HEAT_GROUPS)
   if (gx.length < 2 || gy.length < 2) return null
   const cells = group2(ky, kx, values, agg)
   const series = gy.map((y) => ({ name: y, values: gx.map((x) => cells.get(y)?.get(x) ?? null) }))
@@ -1233,6 +1250,10 @@ function changeBetween(prev: Row[], cur: Row[], m?: MeasureRef): number | null {
   return before === null || after === null || !cur.length ? null : pctChange(before, after)
 }
 
+// A group's change is only worth showing against a base that is not tiny.
+const PILL_MIN_ROWS = 5
+const PILL_MIN_BASE = 0.1 // previous value, as a share of the current one
+
 // The same comparison for each value of a category, for the pills beside the ranked bars.
 export function groupChanges(m: MeasureRef, dim: string, all: Row[], filter: RowFilter) {
   const cmp = comparisonFor(all, filter)
@@ -1251,7 +1272,11 @@ export function groupChanges(m: MeasureRef, dim: string, all: Row[], filter: Row
   const before = split(cmp.prev)
   const changes = new Map<string, { change: number; tone: ReturnType<typeof changeTone> }>()
   for (const [key, rows] of split(cmp.cur)) {
-    const change = changeBetween(before.get(key) ?? [], rows, m)
+    const prev = before.get(key) ?? []
+    if (prev.length < PILL_MIN_ROWS) continue
+    const sizeOf = (part: Row[]) => Math.abs(total(numbers(part, m.name), m.agg))
+    if (sizeOf(prev) < sizeOf(rows) * PILL_MIN_BASE) continue
+    const change = changeBetween(prev, rows, m)
     if (change !== null) changes.set(key, { change, tone: changeTone({ id: key, label: key, value: 0, format: m.format, measure: m, change }) })
   }
   return { label: cmp.label, changes }
