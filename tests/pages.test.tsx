@@ -79,6 +79,18 @@ describe('top bar filters', () => {
     expect(screen.getByRole('button', { name: 'Exact' })).toBeTruthy()
     expect(screen.getByLabelText('Search rows')).toBeTruthy()
 
+    // Clicking a search result opens the whole row, with the matching cell marked
+    const box = screen.getByLabelText('Search rows')
+    fireEvent.focus(box)
+    fireEvent.change(box, { target: { value: 'north' } })
+    fireEvent.click(within(screen.getByRole('listbox', { name: 'Matching rows' })).getAllByRole('option')[0])
+    const detail = screen.getByRole('complementary', { name: 'Row details' })
+    expect(within(detail).getByText(/^Row [0-9]+/)).toBeTruthy()
+    expect(detail.querySelectorAll('.hit').length).toBeGreaterThan(0)
+    expect(within(detail).getByText('Region')).toBeTruthy()
+    fireEvent.click(within(detail).getByRole('button', { name: 'Close row details' }))
+    expect(screen.queryByRole('complementary', { name: 'Row details' })).toBeNull()
+
     fireEvent.click(within(screen.getByRole('navigation')).getByText('Columns'))
     await screen.findByText(/Type and meaning/i).catch(() => null)
     expect(screen.queryByLabelText('Search rows')).toBeNull()

@@ -3,9 +3,10 @@
 // and cards receive the resulting range and search text.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ALL_TIME, monthLabel, monthsOf, periodLabel, yearsBetween, type Period } from '../data/periods'
 import type { CleanedDataset } from '../data/cleaning'
-import { matchesSearch, type Search } from '../data/planner'
+import { cellMatches, matchesSearch, type Search } from '../data/planner'
 import { Icon } from './Icon'
 
 type Props = {
@@ -128,17 +129,60 @@ function PeriodPicker({ min, max, period, onPeriod }: { min: string; max: string
   )
 }
 
+// ---------- One row, in full ----------
+
+// A side panel with every column of the row that was clicked. The cells that matched the search
+// are marked.
+function RowDetail({ dataset, picked, search, onClose }: {
+  dataset: CleanedDataset
+  picked: { row: CleanedDataset['rows'][number]; index: number }
+  search: Search
+  onClose: () => void
+}) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [onClose])
+
+  // A portal puts the panel on the page itself: inside the top bar, its blur effect would trap a fixed panel.
+  return createPortal(
+    <aside className="row-detail" aria-label="Row details">
+      <header>
+        <div>
+          <strong>Row {picked.index + 1}</strong>
+          <span> of {dataset.rows.length.toLocaleString('en-US')}</span>
+        </div>
+        <button type="button" aria-label="Close row details" onClick={onClose}><Icon name="close" size={14} /></button>
+      </header>
+      <dl>
+        {dataset.columns.map((c) => {
+          const v = picked.row[c.name]
+          return (
+            <div key={c.name} className={cellMatches(v, search) ? 'hit' : ''}>
+              <dt>{c.name}</dt>
+              <dd>{v === null || v === undefined || v === '' ? '–' : String(v)}</dd>
+            </div>
+          )
+        })}
+      </dl>
+    </aside>,
+    document.body
+  )
+}
+
 // ---------- The whole top-bar group ----------
 
 export function TopFilters({ dataset, min, max, period, onPeriod, search, onSearch }: Props) {
   const [focused, setFocused] = useState(false)
+  const [picked, setPicked] = useState<{ row: CleanedDataset['rows'][number]; index: number } | null>(null)
 
   // The first few rows with the text in the chosen column(s). The scan stops once it has enough.
   const found = useMemo(() => {
     if (!search.text.trim()) return []
-    const out: typeof dataset.rows = []
-    for (const row of dataset.rows) {
-      if (matchesSearch(row, search)) out.push(row)
+    const out: { row: (typeof dataset.rows)[number]; index: number }[] = []
+    for (let index = 0; index < dataset.rows.length; index++) {
+      if (matchesSearch(dataset.rows[index], search)) out.push({ row: dataset.rows[index], index })
       if (out.length === SHOWN) break
     }
     return out
@@ -186,18 +230,26 @@ export function TopFilters({ dataset, min, max, period, onPeriod, search, onSear
               <p className="search-empty">No rows {search.exact ? 'equal' : 'contain'} “{search.text.trim()}”</p>
             ) : (
               <>
-                {found.map((row, i) => (
-                  <div key={i} className="search-row" role="option" aria-selected={false}>
+                {found.map(({ row, index }) => (
+                  <button
+                    key={index}
+                    type="button"
+                    className="search-row"
+                    role="option"
+                    aria-selected={picked?.index === index}
+                    onMouseDown={(e) => e.preventDefault()} // keeps the box focused until the click lands
+                    onClick={() => { setPicked({ row, index }); setFocused(false) }}
+                  >
                     {dataset.columns.slice(0, CELLS).map((c) => (
                       <span key={c.name}>
                         <small>{c.name}</small>
                         {String(row[c.name] ?? '–')}
                       </span>
                     ))}
-                  </div>
+                  </button>
                 ))}
                 <p className="search-foot">
-                  Showing the first {found.length}. Charts and cards below are filtered to every match.
+                  Showing the first {found.length}. Click a row to see all of it. Charts and cards below are filtered to every match.
                 </p>
               </>
             )}
@@ -205,6 +257,7 @@ export function TopFilters({ dataset, min, max, period, onPeriod, search, onSear
         )}
       </div>
 
+      {picked && <RowDetail dataset={dataset} picked={picked} search={search} onClose={() => setPicked(null)} />}
       {min && max && <PeriodPicker min={min} max={max} period={period} onPeriod={onPeriod} />}
     </div>
   )

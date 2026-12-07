@@ -162,6 +162,7 @@ function App() {
           <div className="topbar-actions">
             {hasData && activePage === 'dashboard' && (
               <TopFilters
+                key={uploadCount}
                 dataset={dataset!}
                 period={period}
                 onPeriod={setPeriod}
