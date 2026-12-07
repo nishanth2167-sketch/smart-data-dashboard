@@ -39,7 +39,7 @@ describe('DashboardPage', () => {
     expect(within(amount).getByText(/^₹22\.3M$/)).toBeTruthy()
     const badge = amount.querySelector('.kpi-badge') as HTMLElement
     expect(badge.className).toContain('up') // Amount rose from 2024-11 to 2024-12
-    expect(badge.textContent).toBe('▲ 71%')
+    expect(badge.textContent).toBe('+71%')
     expect(within(amount).getByText('vs 2024-11 · 20 missing values')).toBeTruthy()
   })
 

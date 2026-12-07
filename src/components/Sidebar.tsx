@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { Icon } from './Icon'
 import type { PageId, PageInfo } from '../navigation'
 
 type SidebarProps = {
@@ -23,7 +24,7 @@ export function Sidebar({
   return (
     <aside className="sidebar" aria-label="Dashboard navigation">
       <div className="sidebar-heading">
-        <span className="sidebar-eyebrow">WORKSPACE</span>
+        <span className="sidebar-eyebrow">Workspace</span>
         <button
           className="sidebar-collapse"
           type="button"
@@ -31,7 +32,7 @@ export function Sidebar({
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           onClick={onToggleCollapse}
         >
-          {collapsed ? '»' : '«'}
+          <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} />
         </button>
       </div>
 
@@ -67,7 +68,7 @@ export function Sidebar({
                 />
               )}
 
-              <span className="nav-icon" aria-hidden="true">{page.icon}</span>
+              <span className="nav-icon" aria-hidden="true"><Icon name={page.icon} /></span>
               <span className="nav-label">{page.label}</span>
 
               {isActive && (

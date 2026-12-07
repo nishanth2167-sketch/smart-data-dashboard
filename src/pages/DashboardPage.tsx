@@ -21,7 +21,7 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
       <div className="kpi-foot">
         {change !== undefined && (
           <span className={`kpi-badge ${trend}`}>
-            {trend === 'up' ? '▲' : trend === 'down' ? '▼' : '•'} {Math.abs(change)}%
+            {trend === 'up' ? '+' : trend === 'down' ? '−' : ''}{Math.abs(change)}%
           </span>
         )}
         <span className="kpi-note">{[kpi.changeLabel, kpi.detail].filter(Boolean).join(' · ')}</span>

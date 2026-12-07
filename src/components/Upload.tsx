@@ -1,6 +1,7 @@
 // Everything to do with getting a file in: the button, window-wide drag-and-drop and the
 // welcome screen. All of them just hand a File to App, so there is one reading and cleaning path.
 
+import { Icon } from './Icon'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 
 const ACCEPT = '.csv,.tsv,.txt,.xlsx,.xls'
@@ -20,7 +21,7 @@ export function UploadButton({ onFile, isLoading }: OnFile) {
   return (
     <>
       <button type="button" className="btn-primary" disabled={isLoading} onClick={() => input.current?.click()}>
-        {isLoading ? 'Reading…' : '↑ Upload dataset'}
+        {isLoading ? 'Reading…' : <><Icon name="upload" /> Upload dataset</>}
       </button>
       <input ref={input} type="file" accept={ACCEPT} onChange={pick} hidden />
     </>
@@ -87,7 +88,7 @@ export function DropOverlay({ onFile }: { onFile: (file: File) => void }) {
   return (
     <div className="drop-overlay">
       <div className="drop-box">
-        <span aria-hidden="true">⇩</span>
+        <Icon name="upload" size={24} />
         <strong>Drop to upload</strong>
       </div>
     </div>
@@ -98,7 +99,7 @@ export function DropOverlay({ onFile }: { onFile: (file: File) => void }) {
 export function WelcomeScreen({ onFile, isLoading }: OnFile) {
   return (
     <section className="welcome-screen">
-      <h1>Turn your data into insights.</h1>
+      <h1>A clean finance dashboard from your messy spreadsheet</h1>
       {isLoading ? (
         <div className="welcome-loading" role="status">
           <div className="spinner" />

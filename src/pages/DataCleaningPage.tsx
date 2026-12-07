@@ -1,12 +1,13 @@
 // What the cleaner did to the uploaded file: a summary, each step, and the first rows
 // before (as uploaded) and after cleaning.
 
+import { Icon } from '../components/Icon'
 import { SectionHeader } from '../components/PageHeader'
 import type { CleanedDataset } from '../data/cleaning'
 
 const PREVIEW_ROWS = 10
 const MAX_EXAMPLES = 12
-const ICON = { fix: '✓', info: 'ℹ', warning: '!' } as const
+const ICON = { fix: 'check', info: 'info', warning: 'warning' } as const
 
 // A simple table with a heading, used for both the raw and the cleaned rows.
 function PreviewTable({ title, header, rows }: { title: string; header: string[]; rows: string[][] }) {
@@ -60,7 +61,7 @@ export function DataCleaningPage({ dataset }: { dataset: CleanedDataset }) {
         <ul>
           {report.steps.map((step, i) => (
             <li key={i} className={`step-${step.kind}`}>
-              <span className="step-icon" aria-hidden="true">{ICON[step.kind]}</span>
+              <span className="step-icon" aria-hidden="true"><Icon name={ICON[step.kind]} size={14} /></span>
               <div>
                 <strong>{step.title}</strong>
                 <span> ({step.count.toLocaleString('en-US')} {step.noun})</span>

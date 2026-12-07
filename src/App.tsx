@@ -138,7 +138,6 @@ function App() {
         >
           <h2>Data<span>Flow</span></h2>
           <div className="topbar-actions">
-            <p>Smart Data Dashboard</p>
             <UploadButton onFile={processFile} isLoading={isLoading} />
           </div>
         </motion.header>
