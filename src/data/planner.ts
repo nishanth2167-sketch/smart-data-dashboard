@@ -14,7 +14,7 @@
 import type { DataRow } from '../profiling'
 import type { CleanedColumn, CleanedDataset } from './cleaning'
 import { tokenize } from './parsers'
-import { monthLabel, timeOrder, yearLabel } from './periods'
+import { monthLabel, quarterName, timeOrder, timeRank, yearLabel } from './periods'
 import { SUM_WORDS, nameHas } from './semantic'
 
 // ---------- Types ----------
@@ -59,6 +59,7 @@ export type ChartSpec = {
   score: number
   format: ValueFormat // how to print the values
   currency?: string
+  by?: string // set when a quarter column was regrouped to fit the dates: 'Day', 'Week', 'Month'
 
   // The recipe: the columns this chart is built from.
   date?: string
@@ -415,6 +416,7 @@ type Built = Pick<ChartSpec, 'title' | 'insight' | 'note' | 'labels' | 'series' 
   format?: ValueFormat // when the values are not in the measure's own format
   signal: number // 0-1: how much the chart has to say (spread, correlation...)
   groups?: number // how many groups it compares
+  by?: string
 }
 
 type Builder = (rows: Row[], r: Recipe) => Built | null
@@ -538,6 +540,11 @@ const multiBar: Builder = (rows, r) => {
     const m = r.measures[0]
     const tl = timeline(rows, r.date, r.period!)
     if (!tl || tl.whole.length < 2) return null
+    // Quarters inside one month would be one bar and three gaps: group the month itself instead.
+    if (isQuarterColumn(rows, dim)) {
+      const [from, to] = periodBounds(tl.whole[tl.whole.length - 1], r.period!).map(isoOf)
+      return overRange(rows, r, r.date, { from, to }, { from, to })
+    }
     const [prev, cur] = tl.whole.slice(-2)
     const [was, now] = [prev, cur].map((k) => periodName(k, r.period!))
     const values = numbers(rows, m.name)
@@ -588,6 +595,148 @@ const multiBar: Builder = (rows, r) => {
     groups: ga.size,
   }
 }
+
+// ---------- Quarter columns follow the date range ----------
+
+// A column of quarter names ("Q1 FY25", "Q3 2024").
+const isQuarterColumn = (rows: Row[], dim: string) =>
+  memo(rows, `q:${dim}`, () => {
+    const names = encode(keysOf(rows, dim)).names
+    return names.length > 0 && names.every((n) => /\bq[1-4]\b/i.test(n) && timeRank(n) !== null)
+  })
+
+type Dates = { from: string; to: string }
+type Grain = 'Day' | 'Week' | 'Month' | 'Quarter'
+
+const monthIndex = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1
+const daysIn = ({ from, to }: Dates) => (Date.parse(to) - Date.parse(from)) / DAY + 1
+const isWholeMonths = ({ from, to }: Dates) => from.endsWith('-01') && isoOf(Date.parse(to) + DAY).endsWith('-01')
+
+// Days under a fortnight, weeks up to a month, months up to half a year. Quarters only for a longer
+// range that holds at least two whole ones.
+function grainFor(range: Dates): Grain {
+  const days = daysIn(range)
+  if (days < 14) return 'Day'
+  if (days <= 31) return 'Week'
+  const first = monthIndex(range.from) + (range.from.endsWith('-01') ? 0 : 1)
+  const last = monthIndex(isoOf(Date.parse(range.to) + DAY)) // the month after the last whole one
+  const quarters = Math.floor(last / 3) - Math.ceil(first / 3)
+  return monthIndex(range.to) - monthIndex(range.from) < 6 || quarters < 2 ? 'Month' : 'Quarter'
+}
+
+function rangeName(range: Dates): string {
+  const { from, to } = range
+  if (!isWholeMonths(range)) return `${from} to ${to}`
+  const months = monthIndex(to) - monthIndex(from) + 1
+  if (months === 1) return monthLabel(from)
+  if (months === 12) return yearLabel(Number(from.slice(0, 4)), from.slice(5, 7) === '01' ? 'year' : 'fy')
+  return `${monthLabel(from)} – ${monthLabel(to)}`
+}
+
+// A bar chart over the selected dates (`picked`), grouped to fit the part of them the file covers
+// (`shown`). With one measure, the period of the same length before is drawn behind it.
+function overRange(rows: Row[], r: Recipe, date: string, picked: Dates, shown: Dates): Built | null {
+  const grain = grainFor(shown)
+  const start = Date.parse(shown.from)
+  const labelOf = (iso: string) => {
+    if (grain === 'Quarter') return quarterName(iso)
+    if (grain === 'Month') return monthLabel(iso)
+    const t = Date.parse(iso)
+    const d = new Date(grain === 'Day' ? t : t - ((t - start) % (7 * DAY))) // weeks count from the first day
+    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+  }
+  const order: string[] = []
+  for (let t = start; t <= Date.parse(shown.to); t += DAY) {
+    const label = labelOf(isoOf(t))
+    if (order[order.length - 1] !== label) order.push(label)
+  }
+
+  const days = daysOf(rows, date)
+  const now = days.map((d) => (d === null || d < shown.from || d > shown.to ? null : labelOf(d)))
+  const dim = grain === 'Quarter' ? r.dims[0] : grain
+  const by = grain === 'Quarter' ? undefined : grain
+  const named = (g: string) => (grain === 'Week' ? `The week of ${g}` : g)
+  const [a, b] = r.measures
+  const ga = group(now, numbers(rows, a.name), a.agg)
+  const groups = order.filter((g) => ga.has(g))
+  if (groups.length < 2) return null
+  const series = (name: string, of: Map<string, number>) => ({ name, values: groups.map((g) => of.get(g) ?? 0) })
+  const lead = (of: Map<string, number>) => ranked(new Map(groups.map((g) => [g, of.get(g) ?? 0])))[0]
+  const period = rangeName(picked)
+
+  if (!r.date) {
+    const gb = group(now, numbers(rows, b.name), b.agg)
+    const leadA = lead(ga), leadB = lead(gb)
+    return {
+      title: `${a.name} and ${b.name} by ${dim}: ${period}`,
+      insight: leadA === leadB
+        ? `${named(leadA)} leads on both ${what(a)} and ${what(b)} in ${period}.`
+        : `${named(leadA)} leads on ${what(a)} in ${period}, but ${named(leadB).replace(/^The/, 'the')} leads on ${what(b)}.`,
+      labels: groups,
+      series: [series(a.name, ga), series(b.name, gb)],
+      signal: leadA === leadB ? 0.4 : 0.7,
+      groups: groups.length,
+      by,
+    }
+  }
+
+  // The period before: whole months step back by months, anything else by its number of days.
+  const months = isWholeMonths(picked) ? monthIndex(picked.to) - monthIndex(picked.from) + 1 : 0
+  const length = daysIn(picked)
+  const y = Number(picked.from.slice(0, 4)), m = Number(picked.from.slice(5, 7)) - 1
+  const before: Dates = {
+    from: months ? isoOf(Date.UTC(y, m - months, 1)) : isoOf(Date.parse(picked.from) - length * DAY),
+    to: isoOf(Date.parse(picked.from) - DAY),
+  }
+  // A day of the earlier period, moved onto the matching day of the picked one.
+  const moved = (iso: string) => {
+    if (!months) return isoOf(Date.parse(iso) + length * DAY)
+    const yy = Number(iso.slice(0, 4)), mm = Number(iso.slice(5, 7)) - 1 + months
+    return isoOf(Date.UTC(yy, mm, Math.min(Number(iso.slice(8, 10)), new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate())))
+  }
+  const first = days.reduce<string | null>((min, d) => (d !== null && (min === null || d < min) ? d : min), null)
+  const covered = first !== null && Date.parse(first) <= Date.parse(before.from) + SLACK_DAYS.month * DAY
+  const was = covered
+    ? group(days.map((d) => (d === null || d < before.from || d > before.to ? null : labelOf(moved(d)))), numbers(rows, a.name), a.agg)
+    : new Map<string, number>()
+  const compare = groups.some((g) => was.has(g))
+  const then = rangeName(before)
+  const diff = (g: string) => (ga.get(g) ?? 0) - (was.get(g) ?? 0)
+  // A group with no counterpart (29–31 Mar against February) is left out, not counted as zero.
+  const best = compare ? groups.filter((g) => was.has(g)).reduce((x, g) => (Math.abs(diff(g)) > Math.abs(diff(x)) ? g : x)) : lead(ga)
+  const total = (of: Map<string, number>) => groups.reduce((s, g) => s + (of.get(g) ?? 0), 0)
+  return {
+    title: `${cap(what(a))} by ${dim}: ${period}${compare ? ` vs ${then}` : ''}`,
+    insight: compare
+      ? `${named(best)} moved the most: ${what(a)} was ${fmt(ga.get(best) ?? 0, a)}, against ${fmt(was.get(best) ?? 0, a)} for the matching ${(by ?? 'quarter').toLowerCase()} in ${then}.`
+      : `${named(best)} has the highest ${what(a)} in ${period} (${fmt(ga.get(best)!, a)}).`,
+    labels: groups,
+    series: compare ? [{ name: then, values: groups.map((g) => was.get(g) ?? null) }, series(period, ga)] : [series(period, ga)],
+    signal: compare ? clamp01(Math.abs(pctChange(total(was), total(ga)) ?? 0) / 50) : 0.3,
+    groups: groups.length,
+    by,
+  }
+}
+
+// What a picked date range does to a chart grouped by a quarter column: undefined when it does
+// nothing, null when the chart should not be drawn.
+function forRange(spec: ChartSpec, all: Row[], filter: RowFilter): Built | null | undefined {
+  const { date, from, to } = filter
+  if (!date || (!from && !to) || !isRanged(spec, all)) return undefined
+  const rows = filterRows(all, { ...filter, from: undefined, to: undefined })
+  const days = daysOf(all, date).filter((d): d is string => d !== null).sort()
+  const first = days[0], last = days[days.length - 1]
+  const picked = { from: from ?? first, to: to ?? last }
+  const shown = { from: picked.from > first ? picked.from : first, to: picked.to < last ? picked.to : last }
+  if (shown.from > shown.to) return null
+  if (spec.kind === 'multiBar') return overRange(rows, spec, date, picked, shown)
+  // Other templates keep the column, so they only make sense when quarters do.
+  return grainFor(shown) === 'Quarter' ? undefined : null
+}
+
+// Is this chart grouped by a quarter column?
+export const isRanged = (spec: ChartSpec, rows: Row[]) =>
+  spec.kind !== 'completeness' && spec.dims.some((d) => isQuarterColumn(rows, d))
 
 // A total (or the row count) split by a category: at most 6 slices, the rest in "Other".
 const doughnut: Builder = (rows, r) => {
@@ -1014,7 +1163,7 @@ function toSpec(r: Recipe, built: Built, score: number): ChartSpec {
     kind: r.kind, date: r.date, period: r.period, measures: r.measures, dims: r.dims,
     // signal and groups were only needed for the score, so they are left out
     title: built.title, insight: built.insight, note: built.note,
-    labels: built.labels, series: built.series, points: built.points, r: built.r, trend: built.trend,
+    labels: built.labels, series: built.series, points: built.points, r: built.r, trend: built.trend, by: built.by,
     id: [r.kind, r.date, ...r.measures.map((x) => x.name), ...(r.kind === 'completeness' ? [] : r.dims)].filter(Boolean).join('-'),
     section: SECTION_OF[r.kind],
     score,
@@ -1308,7 +1457,8 @@ export function refreshKpis(kpis: Kpi[], all: Row[], filter: RowFilter): Kpi[] {
 
 // Rebuilds one chart for a filtered set of rows (date range, category chips). Returns null
 // when the filtered rows no longer hold enough data for it.
-export function refreshChart(spec: ChartSpec, rows: Row[]): ChartSpec | null {
-  const built = BUILDERS[spec.kind](rows, spec)
+export function refreshChart(spec: ChartSpec, rows: Row[], dates?: { all: Row[]; filter: RowFilter }): ChartSpec | null {
+  const ranged = dates && forRange(spec, dates.all, dates.filter)
+  const built = ranged === undefined ? BUILDERS[spec.kind](rows, spec) : ranged
   return built ? { ...spec, ...toSpec(spec, built, spec.score) } : null
 }

@@ -11,7 +11,7 @@ import {
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { CleanedDataset } from '../data/cleaning'
-import { filterRows, groupChanges, refreshChart, type ChartSpec, type DashboardPlan, type RowFilter } from '../data/planner'
+import { filterRows, groupChanges, isRanged, refreshChart, type ChartSpec, type DashboardPlan, type RowFilter } from '../data/planner'
 import { arrangeCharts, isTrend, pillText, topSix } from './arrange'
 import { timeOrder } from '../data/periods'
 import { EmptyState } from './EmptyState'
@@ -118,21 +118,41 @@ export function AutoCharts({ dataset, plan, filter, onChips, onClear, children }
   const rows = useMemo(() => filterRows(dataset.rows, filter), [dataset, filter])
   const [open, setOpen] = useState(false)
   const filtered = rows !== dataset.rows
-  const rebuild = (c: ChartSpec) => ({ plan: c, shown: filtered ? refreshChart(c, rows) : c })
+  const rebuild = (c: ChartSpec) => ({ plan: c, shown: filtered ? refreshChart(c, rows, { all: dataset.rows, filter }) : c })
   const layout = useMemo(() => arrangeCharts(plan, dataset.rows), [plan, dataset])
-  const main = useMemo(() => layout.main.map(rebuild), [layout, rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A quarter chart with only one group left is not drawn: on the main row the best of the others
+  // takes its place, under "more" it is simply left out.
+  const { main, rest } = useMemo(() => {
+    const gone = (c: ReturnType<typeof rebuild>) => !c.shown && isRanged(c.plan, dataset.rows)
+    const spare = layout.rest.flatMap((s) => s.charts).sort((a, b) => b.score - a.score)
+    const used = new Set<ChartSpec>()
+    const main = layout.main.map((c) => {
+      let built = rebuild(c)
+      while (gone(built) && spare.length) {
+        const next = rebuild(spare.shift()!)
+        if (!next.shown) continue
+        used.add(next.plan)
+        built = next
+      }
+      return built
+    }).filter((c) => !gone(c))
+    const rest = layout.rest
+      .map((s) => ({ name: s.name, charts: s.charts.filter((c) => !used.has(c) && !(isRanged(c, dataset.rows) && gone(rebuild(c)))) }))
+      .filter((s) => s.charts.length > 0)
+    return { main, rest }
+  }, [layout, rows, filter]) // eslint-disable-line react-hooks/exhaustive-deps
   const sections = useMemo(
-    () => (open ? layout.rest.map((s) => ({ name: s.name, charts: s.charts.map(rebuild) })) : []),
-    [layout, rows, open] // eslint-disable-line react-hooks/exhaustive-deps
+    () => (open ? rest.map((s) => ({ name: s.name, charts: s.charts.map(rebuild) })) : []),
+    [rest, open] // eslint-disable-line react-hooks/exhaustive-deps
   )
-  const more = layout.rest.reduce((n, s) => n + s.charts.length, 0)
+  const more = rest.reduce((n, s) => n + s.charts.length, 0)
 
   // The extras of the three main charts: titles, change pills and the totals above the trend.
   const dressed = useMemo(() => main.map(({ plan: c, shown }) => {
     const extra: Extra = {}
     let spec = shown
     if (c.kind === 'multiXAxisLine' || c.kind === 'line') extra.title = `How is ${c.measures[0].name} changing?`
-    if (c.kind === 'multiBar') extra.title = `How do ${c.measures.map((m) => m.name).join(' and ')} compare by ${c.dims[0]}?`
+    if (c.kind === 'multiBar' && !c.date) extra.title = `How do ${c.measures.map((m) => m.name).join(' and ')} compare by ${shown?.by ?? c.dims[0]}?`
     if (spec?.kind === 'ranked') {
       spec = topSix(spec)
       const found = groupChanges(spec.measures[0], spec.dims[0], dataset.rows, filter)

@@ -167,8 +167,8 @@ const multiBar: Make = (spec) => {
       data: s.values,
       yAxisIndex: twoMeasures ? i : 0,
       // Period comparison: the earlier period is the lighter shade.
-      color: spec.date ? (i === 0 ? '#fff' : BLUE) : PALETTE[i],
-      ...(spec.date && i === 0 && { itemStyle: { ...bar.itemStyle, borderColor: MUTED, borderType: 'dashed', borderWidth: 1 } }),
+      color: spec.date && spec.series.length > 1 ? (i === 0 ? '#fff' : BLUE) : PALETTE[i],
+      ...(spec.date && spec.series.length > 1 && i === 0 && { itemStyle: { ...bar.itemStyle, borderColor: MUTED, borderType: 'dashed', borderWidth: 1 } }),
       tooltip: twoMeasures ? { valueFormatter: fmtFor(spec, spec.measures[i]) } : undefined,
     })),
   }

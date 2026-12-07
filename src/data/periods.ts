@@ -16,6 +16,12 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
 // The financial year that holds an ISO day, named by the year it starts in (FY 2023–24 = 2023).
 const fyOf = (iso: string) => (Number(iso.slice(5, 7)) >= FY_START_MONTH ? Number(iso.slice(0, 4)) : Number(iso.slice(0, 4)) - 1)
 
+// "Q1 FY25" for an ISO day. The year is named by the one it ends in, as finance files write it.
+export function quarterName(iso: string): string {
+  const q = Math.floor(((Number(iso.slice(5, 7)) - FY_START_MONTH + 12) % 12) / 3) + 1
+  return `Q${q} FY${String(fyOf(iso) + (FY_START_MONTH === 1 ? 0 : 1)).slice(2)}`
+}
+
 // Years to offer in the year picker, newest first: every calendar or financial year the data touches.
 export function yearsBetween(min: string, max: number | string, type: 'year' | 'fy'): number[] {
   const [a, b] = type === 'year' ? [Number(min.slice(0, 4)), Number(String(max).slice(0, 4))] : [fyOf(min), fyOf(String(max))]
