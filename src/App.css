@@ -1051,11 +1051,6 @@ html {
   color: #5f6a7f;
 }
 
-.recharts-wrapper,
-.recharts-surface {
-  outline: none;
-}
-
 @media (max-width: 900px) {
   .chart-grid {
     grid-template-columns: 1fr;

@@ -5,7 +5,7 @@
 // Non-breaking spaces, zero-width characters and repeated spaces -> one normal space
 export function normalizeText(value: string): string {
   return value
-    .replace(/[   ​﻿]/g, ' ')
+    .replace(/[\u00a0\u2007\u202f\u200b\ufeff]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -356,18 +356,6 @@ export function excelSerialToParts(serial: number): DateParts | null {
   }
 }
 
-// Same conversion, but for numbers that come from a cell Excel itself marks as a date
-export function excelDateCellToParts(serial: number): DateParts | null {
-  if (!Number.isFinite(serial) || serial < 1 || serial > 2958465) return null
-  const ms = Math.round(serial * 86400000)
-  const d = new Date(Date.UTC(1899, 11, 30) + ms)
-  const hasTime = Math.abs(serial - Math.floor(serial)) > 1e-9
-  return {
-    y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(),
-    h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds(), hasTime,
-  }
-}
-
 // 10-digit seconds or 13-digit milliseconds since 1970
 export function unixToParts(value: number): DateParts | null {
   if (!Number.isFinite(value)) return null
@@ -390,16 +378,6 @@ export function formatISO(parts: DateParts, withTime: boolean, withSeconds: bool
   return withSeconds
     ? `${date} ${p2(parts.h)}:${p2(parts.mi)}:${p2(parts.s)}`
     : `${date} ${p2(parts.h)}:${p2(parts.mi)}`
-}
-
-// "2024-03-15" or "2024-03-15 10:30[:45]" -> milliseconds (UTC), or null
-export function isoToTime(iso: string): number | null {
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2})(?::(\d{2}))?)?$/)
-  if (!m) return null
-  return Date.UTC(
-    Number(m[1]), Number(m[2]) - 1, Number(m[3]),
-    m[4] ? Number(m[4]) : 0, m[5] ? Number(m[5]) : 0, m[6] ? Number(m[6]) : 0
-  )
 }
 
 // ---------- Similar-text helper (for typos in labels) ----------

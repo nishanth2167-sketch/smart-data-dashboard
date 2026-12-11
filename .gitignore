@@ -25,3 +25,6 @@ graphify-out/
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code session files
+.claude/

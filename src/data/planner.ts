@@ -1442,7 +1442,11 @@ export function refreshKpis(kpis: Kpi[], all: Row[], filter: RowFilter): Kpi[] {
     return !cmp || c === null ? {} : { change: c, changeLabel: cmp.label }
   }
   return kpis.map((k) => {
-    const { change: _c, changeLabel: _l, detail: _d, ...rest } = k
+    // The old change and detail are dropped, then worked out again below.
+    const rest = { ...k }
+    delete rest.change
+    delete rest.changeLabel
+    delete rest.detail
     if (!k.measure) return { ...rest, value: rows.length, ...change() }
     const values = numbers(rows, k.measure.name)
     const present = values.filter((v) => v !== null).length

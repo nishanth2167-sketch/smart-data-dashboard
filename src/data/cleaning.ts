@@ -138,7 +138,7 @@ const quoted = (s: string) => `"${shorten(s)}"`
 const list = (items: string[], max = 4) =>
   items.slice(0, max).join(', ') + (items.length > max ? ', …' : '')
 
-const SUMMARY_ROW = /^(grand\s*total|sub\s*-?\s*total|totals?|overall|sum|average|mean)\s*[:\-]?$/i
+const SUMMARY_ROW = /^(grand\s*total|sub\s*-?\s*total|totals?|overall|sum|average|mean)\s*[:-]?$/i
 
 const FOOTNOTE = /^(\*|source\b|sources\b|note\b|notes\b|n\.b\.|nb:|generated\b|printed\b|prepared\b|report\b)/i
 

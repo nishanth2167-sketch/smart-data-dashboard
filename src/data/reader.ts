@@ -33,7 +33,7 @@ function detectDelimiter(text: string): string {
 }
 
 export function tableFromText(text: string): RawTable {
-  const clean = text.replace(/^﻿/, '')
+  const clean = text.replace(/^\ufeff/, '')
   const delimiter = detectDelimiter(clean)
   const result = Papa.parse<string[]>(clean, { delimiter, skipEmptyLines: false })
   let matrix = result.data as Cell[][]
