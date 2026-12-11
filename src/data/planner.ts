@@ -14,7 +14,7 @@
 import type { DataRow } from '../profiling'
 import type { CleanedColumn, CleanedDataset } from './cleaning'
 import { tokenize } from './parsers'
-import { monthLabel, quarterName, timeOrder, timeRank, yearLabel } from './periods'
+import { fyStartMonth, monthLabel, quarterName, timeOrder, timeRank, yearLabel } from './periods'
 import { SUM_WORDS, nameHas } from './semantic'
 
 // ---------- Types ----------
@@ -620,7 +620,8 @@ function grainFor(range: Dates): Grain {
   if (days <= 31) return 'Week'
   const first = monthIndex(range.from) + (range.from.endsWith('-01') ? 0 : 1)
   const last = monthIndex(isoOf(Date.parse(range.to) + DAY)) // the month after the last whole one
-  const quarters = Math.floor(last / 3) - Math.ceil(first / 3)
+  const shift = fyStartMonth() - 1 // financial quarters start in the FY's first month
+  const quarters = Math.floor((last - shift) / 3) - Math.ceil((first - shift) / 3)
   return monthIndex(range.to) - monthIndex(range.from) < 6 || quarters < 2 ? 'Month' : 'Quarter'
 }
 

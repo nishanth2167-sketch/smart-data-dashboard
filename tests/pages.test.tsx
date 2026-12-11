@@ -120,7 +120,14 @@ describe('top bar filters', () => {
     fireEvent.click(screen.getByRole('button', { name: /All time/ })) // opens the picker
     const dialog = screen.getByRole('dialog', { name: 'Choose a period' })
     expect(within(dialog).getByRole('button', { name: 'Financial' })).toBeTruthy()
-    expect(within(dialog).getAllByRole('button', { name: /^FY [0-9]{2}-[0-9]{2}$/ }).length).toBeGreaterThan(0)
+    expect(within(dialog).getAllByRole('button', { name: /^FY[0-9]{2}$/ }).length).toBeGreaterThan(0)
+    // Moving the start month regroups the year tabs and is kept for the session.
+    const start = within(dialog).getByLabelText('Financial year starts in') as HTMLSelectElement
+    expect(start.value).toBe('4')
+    fireEvent.change(start, { target: { value: '1' } })
+    expect(sessionStorage.getItem('fyStart')).toBe('1')
+    expect(within(dialog).getAllByRole('button', { name: /^FY[0-9]{2}$/ }).map((b) => b.textContent)).toEqual(['FY24'])
+    fireEvent.change(start, { target: { value: '4' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Calendar' }))
     expect(within(dialog).getAllByRole('button', { name: /^20[0-9]{2}$/ }).length).toBeGreaterThan(0)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Custom range' }))

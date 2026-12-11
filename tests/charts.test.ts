@@ -99,13 +99,13 @@ describe('search and periods', () => {
     expect(presetRange('fy', '2024-06-14', 2022)).toEqual({ from: '2022-04-01', to: '2023-03-31' })
     expect(yearsBetween('2022-05-01', '2024-02-10', 'year')).toEqual([2024, 2023, 2022])
     expect(yearsBetween('2022-05-01', '2024-02-10', 'fy')).toEqual([2023, 2022])
-    expect(yearLabel(2023, 'fy')).toBe('FY 2023–24')
+    expect(yearLabel(2023, 'fy')).toBe('FY24')
   })
 
   it('turns a picked period into dates and a label', () => {
     const fy = { kind: 'year', type: 'fy', year: 2025 } as const
     expect(periodRange(fy, '2026-01-10')).toEqual({ from: '2025-04-01', to: '2026-03-31' })
-    expect(periodLabel(fy)).toBe('FY 2025–26')
+    expect(periodLabel(fy)).toBe('FY26')
     const m = { kind: 'month', type: 'fy', month: '2024-02' } as const
     expect(periodRange(m, '2026-01-10')).toEqual({ from: '2024-02-01', to: '2024-02-29' })
     expect(periodLabel(m)).toBe('Feb 2024')

@@ -42,19 +42,20 @@ type DashboardPageProps = {
   dataset: CleanedDataset
   plan: DashboardPlan
   period: { from?: string; to?: string }
+  fyStart?: number // only so the charts regroup when the financial year moves
   search: Search
   onSearch?: (search: Search) => void
   dates: { min: string; max: string } // first and last day in the file, empty without dates
   onClearFilters: () => void // the top-bar search and period
 }
 
-export function DashboardPage({ model, dataset, plan, period, search, onSearch = () => {}, dates, onClearFilters }: DashboardPageProps) {
+export function DashboardPage({ model, dataset, plan, period, fyStart, search, onSearch = () => {}, dates, onClearFilters }: DashboardPageProps) {
   const [chips, setChips] = useState<Chips>({})
   const [healthOpen, setHealthOpen] = useState(false)
   // One filter (top-bar period and search, plus the chips) for the cards and the charts.
   const filter = useMemo(
     () => ({ ...chips, search, date: plan.timeline, from: period.from, to: period.to }),
-    [chips, search, plan.timeline, period.from, period.to]
+    [chips, search, plan.timeline, period.from, period.to, fyStart] // eslint-disable-line react-hooks/exhaustive-deps
   )
   const kpis = useMemo(() => refreshKpis(plan.kpis, dataset.rows, filter), [dataset, plan, filter])
 

@@ -3,8 +3,13 @@
 
 export type Preset = 'all' | 'today' | 'month' | 'quarter' | 'year' | 'fy' | 'custom'
 
-// The financial year starts in April (India, UK). Change this number for a January start.
-const FY_START_MONTH: number = 4
+// The month (1–12) the financial year starts in: April by default (India, UK). The picker can
+// change it; 1 makes the financial year the calendar year.
+let FY_START_MONTH = 4
+export const fyStartMonth = () => FY_START_MONTH
+export function setFyStartMonth(month: number) {
+  if (Number.isInteger(month) && month >= 1 && month <= 12) FY_START_MONTH = month
+}
 
 export type Range = { from?: string; to?: string }
 
@@ -13,13 +18,14 @@ const day = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`
 // Last day of a month (month is 1–12): day 0 of the next month.
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate()
 
-// The financial year that holds an ISO day, named by the year it starts in (FY 2023–24 = 2023).
+// The financial year that holds an ISO day, as the year it starts in (Apr 2023–Mar 2024 = 2023).
+// Labels name it by the year it ends in instead (FY24).
 const fyOf = (iso: string) => (Number(iso.slice(5, 7)) >= FY_START_MONTH ? Number(iso.slice(0, 4)) : Number(iso.slice(0, 4)) - 1)
 
 // "Q1 FY25" for an ISO day. The year is named by the one it ends in, as finance files write it.
 export function quarterName(iso: string): string {
   const q = Math.floor(((Number(iso.slice(5, 7)) - FY_START_MONTH + 12) % 12) / 3) + 1
-  return `Q${q} FY${String(fyOf(iso) + (FY_START_MONTH === 1 ? 0 : 1)).slice(2)}`
+  return `Q${q} ${yearLabel(fyOf(iso), 'fy')}`
 }
 
 // Years to offer in the year picker, newest first: every calendar or financial year the data touches.
@@ -28,9 +34,9 @@ export function yearsBetween(min: string, max: number | string, type: 'year' | '
   return Array.from({ length: b - a + 1 }, (_, i) => b - i)
 }
 
-// "2023" for a calendar year, "FY 2023–24" for a financial year.
+// "2023" for a calendar year; "FY24" for the financial year that starts in 2023 and ends in 2024.
 export const yearLabel = (y: number, type: 'year' | 'fy') =>
-  type === 'year' || FY_START_MONTH === 1 ? String(y) : `FY ${y}–${String(y + 1).slice(2)}`
+  type === 'year' ? String(y) : `FY${String(FY_START_MONTH === 1 ? y : y + 1).slice(2)}`
 
 // The first and last day (ISO strings) of a preset, counted back from `anchor` (an ISO day).
 // `year` picks a calendar or financial year; without it the one holding the anchor is used.

@@ -2,7 +2,7 @@
 // picker (financial or calendar year tabs with a grid of months). App owns the state.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ALL_TIME, monthLabel, monthsOf, periodLabel, yearsBetween, type Period } from '../data/periods'
+import { ALL_TIME, fyStartMonth, monthLabel, monthsOf, periodLabel, yearLabel, yearsBetween, type Period } from '../data/periods'
 import type { CleanedDataset } from '../data/cleaning'
 import { matchesSearch, type Search } from '../data/planner'
 import { Icon } from './Icon'
@@ -19,7 +19,15 @@ const TABS = 3 // year tabs visible at once
 
 // ---------- The period picker ----------
 
-export function PeriodPicker({ min, max, period, onPeriod }: { min: string; max: string; period: Period; onPeriod: (p: Period) => void }) {
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+export function PeriodPicker({ min, max, period, onPeriod, onFyStart }: {
+  min: string
+  max: string
+  period: Period
+  onPeriod: (p: Period) => void
+  onFyStart: (month: number) => void
+}) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const type = period.type
@@ -68,6 +76,15 @@ export function PeriodPicker({ min, max, period, onPeriod }: { min: string; max:
             ))}
           </div>
 
+          {type === 'fy' && (
+            <label className="period-fy-start">
+              Financial year starts in
+              <select value={fyStartMonth()} onChange={(e) => onFyStart(Number(e.target.value))}>
+                {MONTHS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
+              </select>
+            </label>
+          )}
+
           <div className="period-tabs">
             <button type="button" aria-label="Newer years" disabled={offset === 0} onClick={() => setOffset(offset - 1)}>
               <Icon name="chevronLeft" size={14} />
@@ -80,7 +97,7 @@ export function PeriodPicker({ min, max, period, onPeriod }: { min: string; max:
                 aria-pressed={period.kind === 'year' && period.year === y}
                 onClick={() => { setView(y); onPeriod({ ...period, kind: 'year', year: y }) }}
               >
-                {type === 'fy' ? `FY ${String(y).slice(2)}-${String(y + 1).slice(2)}` : y}
+                {yearLabel(y, type)}
               </button>
             ))}
             <button type="button" aria-label="Older years" disabled={offset + TABS >= years.length} onClick={() => setOffset(offset + 1)}>

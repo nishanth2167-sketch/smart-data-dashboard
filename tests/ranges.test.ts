@@ -1,7 +1,7 @@
 // A chart grouped by a quarter column follows the length of the selected dates.
 import { describe, expect, it } from 'vitest'
 import { cleanTable, type Cell } from '../src/data/cleaning'
-import { monthsOf, quarterName } from '../src/data/periods'
+import { monthsOf, quarterName, setFyStartMonth } from '../src/data/periods'
 import { filterRows, planDashboard, refreshChart, type ChartSpec } from '../src/data/planner'
 
 // One row every other day for two financial years, Apr 2023 to Mar 2025.
@@ -60,10 +60,21 @@ describe('a quarter chart over the selected dates', () => {
     const c = over(compare, '2024-04-01', '2025-03-31')!
     expect(c.by).toBeUndefined()
     expect(c.labels).toEqual(['Q1 FY25', 'Q2 FY25', 'Q3 FY25', 'Q4 FY25'])
-    expect(c.title).toBe('Total Revenue by Fiscal Quarter: FY 2024–25 vs FY 2023–24')
-    expect(c.series.map((s) => s.name)).toEqual(['FY 2023–24', 'FY 2024–25'])
+    expect(c.title).toBe('Total Revenue by Fiscal Quarter: FY25 vs FY24')
+    expect(c.series.map((s) => s.name)).toEqual(['FY24', 'FY25'])
     // The first year has nothing before it, so no earlier bars.
     expect(over(compare, '2023-04-01', '2024-03-31')!.series).toHaveLength(1)
+  })
+
+  it('groups a July-to-June year into its own four quarters', () => {
+    setFyStartMonth(7)
+    try {
+      const c = over(compare, '2023-07-01', '2024-06-30')!
+      expect(c.labels).toEqual(['Q1 FY24', 'Q2 FY24', 'Q3 FY24', 'Q4 FY24'])
+      expect(c.title).toBe('Total Revenue by Fiscal Quarter: FY24') // the data starts in Apr 2023, so no FY23 to compare
+    } finally {
+      setFyStartMonth(4)
+    }
   })
 
   it('draws nothing when only one group is left', () => {

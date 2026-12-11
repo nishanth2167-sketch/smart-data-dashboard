@@ -6,7 +6,7 @@ import { PeriodPicker } from './components/TopFilters'
 import { DropOverlay, UploadButton, WelcomeScreen } from './components/Upload'
 import { analyseDataset, type DashboardModel } from './analysis'
 import { cleanTable, type CleanedDataset } from './data/cleaning'
-import { ALL_TIME, periodRange, type Period } from './data/periods'
+import { ALL_TIME, periodRange, setFyStartMonth, type Period } from './data/periods'
 import { planDashboard, type Search } from './data/planner'
 import { readFile } from './data/reader'
 import { PAGES, type PageId } from './navigation'
@@ -48,6 +48,17 @@ function App() {
   // Top-bar filters. They are reset when a new file arrives (see processFile).
   const [period, setPeriod] = useState<Period>(ALL_TIME)
   const [search, setSearch] = useState<Search>({ text: '' })
+  // The financial year's first month, kept for this browser tab only.
+  const [fyStart, setFyStart] = useState(() => {
+    const saved = Number(sessionStorage.getItem('fyStart')) || 4
+    setFyStartMonth(saved)
+    return saved
+  })
+  const changeFyStart = (month: number) => {
+    setFyStartMonth(month)
+    sessionStorage.setItem('fyStart', String(month))
+    setFyStart(month)
+  }
   // First and last day in the data: the anchor for presets and the limits of the custom dates.
   const bounds = useMemo(() => {
     let min = '', max = ''
@@ -105,7 +116,7 @@ function App() {
     if (!dataset || !plan) return null
     return activePage === 'data'
       ? <DataPage model={model} dataset={dataset} />
-      : <DashboardPage model={model} dataset={dataset} plan={plan} period={range} search={search} onSearch={setSearch} dates={bounds} onClearFilters={() => { setPeriod(ALL_TIME); setSearch({ text: '' }) }} />
+      : <DashboardPage model={model} dataset={dataset} plan={plan} period={range} fyStart={fyStart} search={search} onSearch={setSearch} dates={bounds} onClearFilters={() => { setPeriod(ALL_TIME); setSearch({ text: '' }) }} />
   }
 
   return (
@@ -138,7 +149,7 @@ function App() {
             <div className="topbar-actions">
               {hasData && activePage === 'dashboard' && bounds.min && bounds.max && (
                 <div className="top-filters">
-                  <PeriodPicker min={bounds.min} max={bounds.max} period={period} onPeriod={setPeriod} />
+                  <PeriodPicker min={bounds.min} max={bounds.max} period={period} onPeriod={setPeriod} onFyStart={changeFyStart} />
                 </div>
               )}
               <UploadButton onFile={processFile} isLoading={isLoading} />
