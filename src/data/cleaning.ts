@@ -93,6 +93,7 @@ export type CleanedDataset = {
 // ---------- Report builder ----------
 
 const MAX_CHANGES = 160
+const TYPO_SHARE = 0.02 // a typo has under 2% of its label's rows; a label with over 2% of all rows is real
 const MAX_EXAMPLES_PER_KEY = 4
 const MAX_ROWS = 500_000
 
@@ -248,35 +249,23 @@ function tidyLabels(
   if (byKey.has('male') && byKey.has('m')) mergeInto.set('m', 'male')
   if (byKey.has('female') && byKey.has('f')) mergeInto.set('f', 'female')
 
-  // Likely typos: a RARE spelling very close to a much more common one
+  // Likely typos: a rare spelling one edit away (two for 8+ letters) from exactly one much more
+  // common label. Two common labels ("East", "West") or two short codes ("NY", "NJ") never merge.
   const typoKeys = new Set<string>()
   if (byKey.size <= 200) {
-    const keys = [...byKey.keys()].sort((a, b) => totals.get(a)! - totals.get(b)!)
-    const rareLimit = Math.max(2, Math.floor(filled * 0.01))
-
-    for (const r of keys) {
-      if (mergeInto.has(r) || r.length < 5) continue
+    const common = (k: string) => totals.get(k)! > filled * TYPO_SHARE
+    for (const r of byKey.keys()) {
+      if (mergeInto.has(r) || common(r)) continue
       const rTotal = totals.get(r)!
-      if (rTotal > rareLimit) continue
-
-      let best: string | null = null
-      let bestDistance = 99
-      const maxEdits = r.length >= 12 ? 2 : 1
-
-      for (const c of keys) {
-        if (c === r || mergeInto.has(c)) continue
-        const cTotal = totals.get(c)!
-        if (rTotal * 4 > cTotal) continue // the target must be clearly more common
-        if (r[0] !== c[0]) continue
-        if (/\d/.test(r) && /\d/.test(c)) continue // A1 vs A2 are different things
-        const d = levenshtein(r, c, maxEdits)
-        if (d <= maxEdits && (d < bestDistance || (d === bestDistance && cTotal > (totals.get(best!) ?? 0)))) {
-          best = c
-          bestDistance = d
-        }
-      }
-      if (best) {
-        mergeInto.set(r, best)
+      const maxEdits = r.length >= 8 ? 2 : 1
+      const matches = [...byKey.keys()].filter((c) =>
+        c !== r && !mergeInto.has(c) &&
+        rTotal < totals.get(c)! * TYPO_SHARE && // the target has over 50 times the rows
+        !(r.length <= 3 && c.length <= 3) &&
+        !(/\d/.test(r) && /\d/.test(c)) && // A1 vs A2 are different things
+        levenshtein(r, c, maxEdits) <= maxEdits)
+      if (matches.length === 1) { // two possible targets: leave it alone
+        mergeInto.set(r, matches[0])
         typoKeys.add(r)
       }
     }
@@ -316,6 +305,7 @@ function tidyLabels(
   let typoFixes = 0
   const caseExamples: string[] = []
   const typoExamples: string[] = []
+  const typoSpellings: string[] = []
 
   const out = values.map((v, i) => {
     if (v === null) return null
@@ -327,6 +317,7 @@ function tidyLabels(
       if (typoKeys.has(key)) {
         typoFixes += 1
         if (!typoExamples.includes(pair)) typoExamples.push(pair)
+        if (!typoSpellings.includes(v)) typoSpellings.push(v)
         log.change(name, source[i], v, target, 'Fixed a likely typo')
       } else {
         caseFixes += 1
@@ -342,7 +333,8 @@ function tidyLabels(
     notes.push(`Unified ${caseFixes} inconsistent labels`)
   }
   if (typoFixes > 0) {
-    log.step('fix', `Fixed likely typos in ${quoted(name)}`, typoFixes, 'cells', `${list(typoExamples)} (worth a quick check)`, name)
+    const n = typoSpellings.length
+    log.step('fix', `${name}: ${n} ${n === 1 ? 'spelling' : 'spellings'} fixed (${list(typoSpellings, 8)})`, typoFixes, 'cells', `${list(typoExamples)} (worth a quick check)`, name)
     notes.push(`Fixed ${typoFixes} likely typos`)
   }
 
