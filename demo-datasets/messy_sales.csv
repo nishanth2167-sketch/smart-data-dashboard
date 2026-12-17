@@ -1,0 +1,339 @@
+Sales Report - FY 2024 (Draft)
+Exported by Finance team
+
+Order ID,Order Date,Customer,Region,Product,Qty,Amount,Discount,Repeat Customer,Customer Age
+1001,14 Jun 2024,Ravi,North,Phone,4,"₹90,656",15%,N,24
+1002,03/05/2024,Asha,North,Laptop,5,"₹2,70,848",0%,Yes,44
+1003,2024-10-12,Ravi,North,Phone,3,"₹64,932",0%,No,59
+1004,2024-10-07,Karan,South,Laptop,5,"₹2,50,778",12%,Y,48
+1005,2024-04-02,Meena,West,Phone,1,"₹22,327",0%,No,45
+1006,07 Sep 2024,Vikram,North,Headphones,1,"₹3,823",10%,yes,41
+1007,21 Aug 2024,Divya,West,Laptop,1,"₹59,891",10%,false,62
+1008,16 Jul 2024,Arjun,East,Tablet,1,"₹19,586",10%,N,34
+1009,11 Feb 2024,Karan,East,Phone,4,"₹86,268",10%,TRUE,41
+1010,"Mar 18, 2024",Vikram, South,Laptop,2,"₹1,02,328",0%,Y,53
+1011,12/06/2024,Arjun,North,Phone,6,"₹1,41,482",15%,N,44
+1012,20/11/2024,Imran,South,Headphones,1,"₹3,283",0%,yes,230
+1013,10 Nov 2024,Arjun,West,Laptop,1,"₹59,117",12%,N,50
+1014,"Jun 08, 2024",Asha,East,Laptop,2,"₹1,01,248",15%,No,-4
+1015,27/09/2024,Vikram,East,Tablet,6,"₹1,15,847",5%,Y,51
+1016,"Apr 09, 2024",Imran,south,Phone,4,N/A,10%,TRUE,31
+1017,2024-08-16,Ravi,North,Tablet,3,"₹49,469",15%,TRUE,49
+1018,04 Dec 2024,Ravi,South,Laptop,4,"₹2,32,421",10%,N,44
+1019,"Mar 22, 2024",Pooja,West,Phone,2,"₹39,842",12%,No,41
+1020,2024-03-08,Karan,North,Laptop,1,"₹58,292",5%,Yes,32
+1021,"May 29, 2024",Sneha,East,Monitor,2,"₹25,265",10%,yes,61
+1022,13/09/2024,Pooja,North,Phone,5,"₹1,02,340",5%,yes,49
+1023,01/02/2024,Pooja,West,Tablet,6,"₹1,08,396",5%,false,21
+1024,"Aug 19, 2024",Pooja,North,Monitor,1,"₹12,623",15%,N,36
+1025,01 Sep 2024,Imran,East,Monitor,2,"₹24,956",12%,N,26
+1026,07/02/2024,Ravi,East,Phone,4,"₹80,486",10%,N,27
+1027,2024-07-22,Asha,south,Headphones,2,"₹7,685",12%,Yes,39
+1028,22/06/2024,Divya,North,Monitor,4,"₹47,428",0%,Yes,33
+1029,"May 19, 2024",Arjun,South,Laptop,2,"₹1,04,949",10%,yes,53
+1030,24/12/2024,Ravi,South,Tablet,1,"₹17,204",0%,yes,24
+1031,2024-05-15,Asha,West,Laptop,4,"₹1,98,508",15%,No,26
+1032,02/04/2024,Asha,South,Phone,3,"₹67,698",10%,Yes,35
+1033,15 Sep 2024,Pooja,South,Monitor,2,"₹24,068",12%,false,53
+1034,06/06/2024,Asha,South,Phone,2,-,0%,N,35
+1035,2024-02-13,Imran,East,Headphones,5,-,5%,Y,19
+1036,07/10/2024,Pooja,Nrth,Tablet,2,"₹32,648",12%,No,60
+1037,03/01/2024,Vikram,South,Laptop,3,,5%,false,52
+1038,"Jul 18, 2024",Pooja,South,Tablet,6,"₹1,18,470",15%,No,51
+1039,18/10/2024,Asha,South,Laptop,6,"₹3,35,548",0%,yes,47
+1040,16 Nov 2024,Divya, East,Monitor,6,"₹68,321",15%,Yes,52
+1041,08/02/2024,Vikram,South ,Tablet,2,"₹37,651",12%,Y,62
+1042,19 Nov 2024,Divya,East,Phone,1,"₹22,438",15%,Yes,49
+1043,2024-12-10,Ravi,West,Laptop,6,"₹3,11,367",12%,No,54
+1044,"Aug 30, 2024",Divya,West,Laptop,3,"₹1,63,646",5%,No,24
+1045,03 Jul 2024,Arjun,East,Phone,5,"₹1,17,044",12%,Yes,29
+1046,26/07/2024,Asha,East,Tablet,6,"₹1,00,239",10%,Yes,44
+1047,28/05/2024,Asha,West,Tablet,3,"₹49,301",12%,Y,22
+1048,04 Dec 2024,Pooja,South,Tablet,6,"₹1,17,408",10%,Yes,46
+1049,08/10/2024,Arjun,West,Phone,6,"₹1,20,927",10%,No,54
+1050,31/07/2024,Karan,East,Tablet,3,"₹51,815",12%,No,60
+1051,"Sep 13, 2024",Ravi,East,Headphones,5,"₹16,520",5%,Y,30
+1052,2024-06-12,Imran,South,Phone,3,"₹62,810",12%,N,32
+1053,01 Feb 2024,Arjun,EAST,Headphones,3,"₹10,655",5%,N,34
+1054,"Aug 09, 2024",Arjun,West,Tablet,1,"₹16,658",15%,N,23
+1055,17/08/2024,Karan,South,Phone,1,"₹20,784",12%,Yes,21
+1056,"Oct 18, 2024",Karan,South,Laptop,6,"₹3,44,191",0%,yes,38
+1057,"Jul 17, 2024",Karan,North,Tablet,2,"₹38,091",10%,N,34
+1058,07 Oct 2024,Imran,East,Phone,1,"₹24,026",12%,TRUE,33
+1059,2024-04-26,Karan,West,Headphones,1,,15%,No,50
+1060,"Apr 28, 2024",Meena,EAST,Headphones,2,"₹6,671",5%,Yes,61
+1061,20/07/2024,Ravi,South,Laptop,2,"₹99,519",12%,TRUE,39
+1062,25/03/2024,Divya,West ,Tablet,2,"₹33,735",10%,Yes,25
+1063,11/02/2024,Arjun,North,Tablet,4,"₹78,559",10%,Yes,46
+1064,10 Apr 2024,Asha,South,Tablet,5,"₹97,551",12%,false,59
+1065,11/07/2024,Divya,North,Laptop,4,"₹2,00,753",10%,yes,40
+1066,2024-12-19,Sneha,North,Tablet,3,"₹51,811",12%,false,43
+1067,"Sep 09, 2024",Ravi,East,Phone,4,"₹82,419",10%,Y,48
+1068,19/09/2024,Divya,South,Phone,4,"₹92,450",15%,Yes,46
+1069,15/11/2024,Pooja,West,Laptop,2,"₹1,01,121",5%,TRUE,58
+1070,2024-12-06,Vikram,East,Laptop,3,"₹1,58,194",5%,No,34
+1071,06 Apr 2024,Karan,South,Tablet,1,"₹17,625",12%,Yes,25
+1072,17/08/2024,Arjun,South,Tablet,1,"₹19,356",5%,yes,42
+1073,04/11/2024,Divya,North,Tablet,6,"₹1,17,627",0%,Yes,28
+1074,20/01/2024,Asha,South,Monitor,6,"₹74,183",10%,Yes,38
+1075,2024-09-10,Sneha,North,Monitor,4,"₹43,807",15%,N,29
+1076,25/05/2024,Sneha,East,Tablet,4,"₹78,525",0%,TRUE,42
+1077,26/07/2024,Asha,South,Phone,1,"₹21,710",10%,No,29
+1078,"Oct 09, 2024",Meena,WEST,Phone,6,"₹1,40,090",5%,No,37
+1079,04/02/2024,Vikram,South,Laptop,4,null,10%,N,59
+1080,18 Dec 2024,Pooja,South,Phone,6,"₹1,39,545",12%,Yes,32
+1081,2024-03-21,Ravi,South,Headphones,3,"₹9,708",15%,Yes,62
+1082,18 Jul 2024,Meena,East,Monitor,4,"₹48,480",12%,yes,47
+1083,12/01/2024,Meena, West,Laptop,5,"₹3,01,737",5%,Yes,44
+1084,"Jul 02, 2024",Ravi,West,Headphones,3,-,0%,false,39
+1085,28/01/2024,Karan,South,Monitor,4,"₹49,466",0%,Y,50
+1086,03/02/2024,Vikram,South,Tablet,5,"₹94,611",12%,N,51
+1087,2024-05-14,Ravi,East,Monitor,5,"₹56,848",10%,No,43
+1088,28 Sep 2024,Imran,West,Laptop,6,"₹3,53,647",0%,TRUE,53
+1089,"May 15, 2024",Divya,East,Headphones,3,"₹10,662",15%,Y,22
+1090,07/06/2024,Arjun,North,Monitor,6,"₹77,698",12%,Yes,42
+1091,"Apr 26, 2024",Meena,North,Monitor,6,"₹65,456",15%,Y,56
+1092,2024-04-14,Sneha, South,Tablet,5,"₹95,912",0%,false,28
+1093,15/05/2024,Asha,East,Laptop,1,"₹56,594",15%,No,34
+1094,"Feb 01, 2024",Pooja, South,Monitor,1,"₹11,774",5%,yes,31
+1095,27 Nov 2024,Arjun,East ,Headphones,5,"₹16,361",12%,N,19
+1096,"Feb 11, 2024",Sneha,North,Headphones,2,"₹6,616",10%,TRUE,36
+1097,2024-12-17,Karan,SOUTH,Monitor,3,"₹34,528",5%,No,31
+1098,2024-07-18,Karan,West,Tablet,5,N/A,12%,yes,33
+1099,19/07/2024,Asha,South,Monitor,5,"₹54,933",5%,TRUE,28
+1100,"Jan 22, 2024",Ravi,North,Phone,6,"₹1,35,789",15%,false,31
+1101,2024-12-30,Arjun,South,Headphones,1,"₹3,322",0%,TRUE,59
+1102,2024-02-21,Imran,South,Phone,1,"₹23,284",10%,Yes,37
+1103,"Nov 04, 2024",Karan,North,Monitor,4,"₹51,373",0%,yes,22
+1104,16 Feb 2024,Meena,North,Monitor,3,"₹33,626",0%,Yes,-4
+1105,10/09/2024,Arjun,East,Monitor,3,"₹39,291",5%,TRUE,26
+1106,22/12/2024,Divya,east,Monitor,1,"₹12,307",12%,Y,20
+1107,14/05/2024,Imran,West,Headphones,5,"₹17,504",5%,TRUE,57
+1108,24/10/2024,Meena,West,Tablet,5,"₹83,795",12%,yes,35
+1109,2024-06-20,Vikram,South,Headphones,6,"₹22,617",15%,No,28
+1110,24 Sep 2024,Meena,South,Tablet,2,"₹34,100",5%,No,25
+1111,16 Mar 2024,Karan,East ,Tablet,6,"₹1,03,623",12%,N,19
+1112,13 Sep 2024,Karan,East,Tablet,4,"₹65,118",12%,TRUE,56
+1113,07 Dec 2024,Meena,North,Monitor,2,"₹24,862",0%,false,34
+1114,08 May 2024,Ravi,West,Headphones,4,"₹13,874",10%,false,43
+1115,20/01/2024,Imran,South,Tablet,5,"₹84,921",15%,yes,49
+1116,24/09/2024,Divya,West ,Tablet,4,"₹75,486",0%,Y,58
+1117,2024-05-20,Sneha,North,Headphones,4,"₹12,772",10%,No,25
+1118,26/09/2024,Meena, South,Phone,4,"₹87,333",5%,TRUE,54
+1119,2024-06-29,Sneha,South,Headphones,4,"₹15,389",5%,TRUE,43
+1120,2024-12-13,Meena,East,Phone,4,"₹79,247",12%,Yes,59
+1121,04/06/2024,Divya,East,Headphones,1,"₹3,209",15%,No,230
+1122,"May 08, 2024",Ravi,south,Monitor,1,"₹12,188",12%,yes,29
+1123,08/12/2024,Divya,South,Monitor,6,"₹76,878",12%,yes,26
+1124,02/08/2024,Meena,North,Phone,2,"₹43,764",5%,yes,53
+1125,13/06/2024,Asha,East,Headphones,6,"₹21,262",0%,TRUE,42
+1126,08/11/2024,Imran,East,Laptop,6,"₹3,45,611",5%,TRUE,45
+1127,18 Feb 2024,Sneha,South,Tablet,3,"₹53,724",0%,Y,37
+1128,"Jun 19, 2024",Ravi,East,Monitor,3,"₹38,685",10%,No,38
+1129,21/01/2024,Pooja,West,Headphones,6,"₹21,228",0%,yes,49
+1130,05/10/2024,Sneha,North ,Monitor,4,"₹49,120",5%,false,30
+1131,21/02/2024,Sneha,South,Laptop,3,"₹1,77,273",10%,Y,21
+1132,16 Oct 2024,Vikram,North,Monitor,1,"₹11,994",12%,TRUE,19
+1133,30/10/2024,Ravi,north,Phone,4,"₹92,750",0%,TRUE,19
+1134,21/04/2024,Ravi,East,Laptop,2,"₹1,09,391",5%,false,42
+1135,"May 30, 2024",Ravi,East,Monitor,6,N/A,0%,false,62
+1136,18 Jul 2024,Arjun,South,Tablet,3,"₹56,477",10%,TRUE,55
+1137,"Dec 12, 2024",Imran,North,Phone,2,"₹48,103",12%,Y,47
+1138,29/05/2024,Sneha,East,Tablet,1,-,15%,N,56
+1139,17/07/2024,Divya,South,Headphones,5,,10%,false,56
+1140,"Mar 13, 2024",Asha,West,Monitor,2,"₹22,914",12%,Y,33
+1141,12/12/2024,Karan,Nrth,Headphones,4,"₹14,583",15%,false,41
+1142,"Jul 22, 2024",Vikram,East,Monitor,5,"₹64,763",5%,Y,37
+1143,"Jul 02, 2024",Asha,south,Headphones,5,"₹18,749",12%,Y,28
+1144,25/06/2024,Arjun, North,Tablet,5,"₹91,928",15%,N,36
+1145,30 Oct 2024,Arjun,North,Monitor,2,"₹22,819",0%,Y,54
+1146,02 Feb 2024,Meena,North,Monitor,6,"₹70,522",5%,yes,61
+1147,17 Aug 2024,Asha,South,Phone,3,N/A,0%,TRUE,51
+1148,21 Feb 2024,Ravi,South,Phone,3,"₹69,365",0%,Y,42
+1149,10/07/2024,Meena,South,Headphones,4,"₹13,072",12%,false,31
+1150,22 Apr 2024,Imran,South,Laptop,5,"₹2,95,171",12%,Yes,59
+1151,14/06/2024,Divya,East,Phone,4,"₹81,234",12%,N,28
+Order ID,Order Date,Customer,Region,Product,Qty,Amount,Discount,Repeat Customer,Customer Age
+1152,02 Aug 2024,Ravi,East,Headphones,2,"₹6,517",10%,N,39
+1153,19/03/2024,Karan,South,Monitor,1,"₹12,314",5%,Y,46
+1154,"Feb 19, 2024",Meena,South ,Headphones,3,"₹10,322",0%,Y,51
+1155,14/08/2024,Meena,East,Laptop,5,"₹2,63,251",15%,yes,30
+1156,10/04/2024,Pooja,West,Monitor,1,"₹12,789",5%,Yes,31
+1157,2024-07-27,Karan,East,Laptop,5,"₹2,92,085",0%,No,-4
+1158,2024-04-05,Karan,East,Monitor,3,"₹32,664",12%,Yes,23
+1159,"Jun 13, 2024",Meena,North,Headphones,5,"₹18,379",12%,false,52
+1160,11/01/2024,Vikram,South,Phone,1,"₹20,784",0%,Y,230
+1161,"Nov 22, 2024",Divya, West,Monitor,4,"₹48,219",10%,yes,50
+1162,26/02/2024,Sneha,South,Laptop,1,"₹53,962",15%,No,44
+1163,21 Dec 2024,Vikram,North,Headphones,5,"₹18,689",10%,TRUE,40
+1164,13/06/2024,Pooja,South,Headphones,5,"₹15,937",12%,Y,19
+1165,"Apr 05, 2024",Divya,north,Laptop,3,"₹1,62,790",12%,Yes,21
+1166,13/12/2024,Divya,North,Monitor,3,"₹36,923",12%,Y,21
+1167,"Jun 26, 2024",Divya,EAST,Phone,1,"₹20,065",0%,N,37
+1168,"May 20, 2024",Divya,East,Phone,6,"₹1,21,119",12%,N,42
+1169,09/11/2024,Imran,North,Headphones,4,"₹14,892",15%,No,41
+1170,12/10/2024,Pooja,South,Tablet,4,"₹68,686",0%,N,41
+1171,17/07/2024,Karan,North,Headphones,3,"₹10,994",5%,Y,61
+1172,11/11/2024,Sneha,North,Monitor,3,"₹38,312",12%,TRUE,59
+1173,"Feb 22, 2024",Vikram,North,Laptop,4,"₹2,31,689",12%,false,36
+1174,26/02/2024,Arjun,East,Headphones,4,"₹14,539",15%,Y,60
+1175,"Jul 13, 2024",Karan,East,Headphones,3,"₹9,836",5%,Y,40
+1176,15 Jun 2024,Pooja,North,Phone,4,"₹94,886",15%,yes,53
+1177,2024-09-21,Pooja,North,Headphones,4,"₹13,899",0%,N,25
+1178,"Jul 24, 2024",Ravi,South,Monitor,5,"₹55,850",15%,Y,56
+1179,28/03/2024,Pooja,North,Tablet,3,"₹52,559",10%,N,51
+1180,28/05/2024,Sneha,South,Monitor,2,"₹24,023",0%,TRUE,59
+1181,06 Jan 2024,Pooja,North,Laptop,3,"₹1,71,951",0%,No,31
+1182,17/10/2024,Ravi,South,Tablet,6,"₹1,16,544",5%,Yes,51
+1183,08/02/2024,Karan,West,Phone,5,"₹1,09,789",0%,Y,56
+1184,30/06/2024,Karan,North,Tablet,2,"₹32,636",5%,Yes,43
+1185,21 Jul 2024,Vikram,South,Monitor,1,"₹11,855",5%,Y,48
+1186,09/05/2024,Ravi,West,Headphones,1,"₹3,320",12%,Yes,50
+1187,29 Mar 2024,Ravi,North,Phone,3,"₹64,402",0%,Y,43
+1188,04/03/2024,Karan,West,Headphones,3,"₹10,613",10%,false,40
+1189,27 Dec 2024,Sneha,South,Phone,1,"₹20,663",5%,No,41
+1190,18 Nov 2024,Vikram,West,Monitor,2,"₹23,026",5%,yes,35
+1191,"Jul 07, 2024",Meena, South,Monitor,2,"₹23,539",15%,Yes,43
+1192,"Jun 08, 2024",Divya,South,Laptop,4,"₹2,29,271",0%,false,42
+1193,08/04/2024,Divya,South,Laptop,6,"₹3,17,543",10%,false,48
+1194,31/03/2024,Meena,East,Laptop,3,"₹1,70,927",12%,Y,44
+1195,29 May 2024,Asha,South,Laptop,3,-,12%,No,38
+1196,"Oct 09, 2024",Imran,South,Tablet,6,"₹1,10,987",15%,TRUE,46
+1197,2024-01-01,Karan,North,Laptop,6,"₹3,15,898",5%,false,21
+1198,2024-06-25,Pooja,West,Laptop,4,"₹2,28,565",15%,N,46
+1199,"Dec 18, 2024",Divya,South,Headphones,5,"₹15,940",5%,Yes,31
+1200,2024-03-30,Meena,South,Monitor,2,,10%,TRUE,31
+1201,10/03/2024,Vikram,South ,Headphones,6,"₹20,927",10%,TRUE,27
+1202,15 Oct 2024,Karan,North,Phone,3,"₹67,708",5%,false,48
+1203,2024-02-28,Arjun,South,Tablet,1,"₹17,497",10%,No,26
+1204,"Aug 27, 2024",Divya,north,Monitor,3,"₹34,484",0%,TRUE,40
+1205,25/02/2024,Asha,East,Headphones,4,"₹13,967",10%,No,24
+1206,2024-07-21,Imran,South ,Phone,3,"₹64,256",10%,false,60
+1207,27/04/2024,Arjun,East,Tablet,2,N/A,15%,Yes,44
+1208,04 Aug 2024,Ravi,East,Headphones,6,"₹19,561",5%,TRUE,47
+1209,21/01/2024,Pooja, East,Headphones,4,"₹13,134",15%,Yes,37
+1210,"Dec 29, 2024",Imran,North,Headphones,3,"₹9,581",5%,N,19
+1211,17/10/2024,Asha,East,Phone,4,"₹80,696",5%,yes,57
+1212,12/12/2024,Karan,West,Tablet,5,"₹92,851",10%,TRUE,52
+1213,23/04/2024,Karan,East,Headphones,6,"₹19,257",5%,Y,44
+1214,"Apr 02, 2024",Arjun,South,Phone,5,"₹1,15,496",15%,No,50
+1215,25/04/2024,Pooja,North,Monitor,5,"₹62,360",5%,yes,54
+1216,22 Feb 2024,Karan,South,Headphones,6,"₹20,546",0%,Yes,58
+1217,25/01/2024,Imran,South,Tablet,1,"₹16,254",0%,yes,31
+1218,"Mar 27, 2024",Imran,North,Tablet,6,"₹1,15,375",15%,Yes,50
+1219,21/02/2024,Arjun,North ,Tablet,5,"₹86,892",12%,Yes,-4
+1220,2024-02-26,Arjun,East,Laptop,3,"₹1,54,613",15%,TRUE,53
+1221,"Jan 08, 2024",Sneha,West,Laptop,3,"₹1,81,318",0%,false,58
+1222,"Aug 31, 2024",Asha,WEST,Phone,6,"₹1,41,110",15%,yes,27
+1223,18/04/2024,Asha,East,Phone,3,"₹68,999",0%,Y,49
+1224,"May 07, 2024",Vikram,South,Headphones,5,"₹15,908",0%,Y,35
+1225,27/09/2024,Imran,North,Monitor,2,"₹26,362",5%,yes,59
+1226,24 May 2024,Imran,East,Phone,2,"₹45,595",5%,TRUE,54
+1227,31 Jan 2024,Sneha,West,Tablet,6,"₹1,04,181",10%,Yes,32
+1228,2024-08-16,Ravi,South,Headphones,5,"₹18,453",10%,TRUE,54
+1229,07 Apr 2024,Imran,East,Monitor,1,"₹12,203",12%,false,23
+1230,"Mar 30, 2024",Ravi,South,Tablet,3,N/A,12%,Y,57
+1231,10/04/2024,Divya,South,Phone,6,"₹1,20,299",15%,Yes,27
+1232,01/10/2024,Sneha,North,Laptop,6,null,12%,No,40
+1233,2024-01-24,Asha,West,Laptop,6,"₹3,37,444",0%,yes,-4
+1234,2024-07-31,Pooja,East,Monitor,6,"₹75,227",0%,N,42
+1235,"Dec 14, 2024",Arjun,EAST,Monitor,5,"₹55,840",0%,TRUE,38
+1236,13 Oct 2024,Ravi,East,Tablet,3,"₹54,251",10%,No,59
+1237,15/01/2024,Pooja,South,Monitor,2,"₹22,186",10%,false,30
+1238,15/01/2024,Ravi,West,Tablet,6,"₹1,02,439",5%,Yes,20
+1239,26 Nov 2024,Karan,north,Headphones,6,"₹22,529",5%,Y,20
+1240,2024-04-28,Meena,West,Tablet,2,"₹34,747",5%,N,29
+1241,"Jun 02, 2024",Asha,West,Tablet,1,"₹17,393",15%,No,47
+1242,17/04/2024,Divya, West,Tablet,1,"₹19,007",0%,Yes,28
+1243,18/03/2024,Karan,South,Monitor,6,"₹69,864",12%,yes,21
+1244,17/11/2024,Ravi,South,Laptop,1,"₹50,983",0%,Yes,39
+1245,06 Sep 2024,Ravi,SOUTH,Phone,5,"₹1,08,426",15%,Y,52
+1246,"Jun 27, 2024",Imran,East,Phone,2,"₹46,036",0%,N,22
+1247,16 May 2024,Sneha,West,Laptop,3,"₹1,71,208",10%,yes,39
+1248,"Mar 18, 2024",Sneha,South,Headphones,4,"₹15,068",15%,TRUE,35
+1249,2024-05-03,Arjun,North,Phone,6,"₹1,21,866",10%,yes,47
+1250,22/10/2024,Sneha,West,Laptop,4,"₹2,30,833",5%,Y,43
+1251,26 Sep 2024,Imran, East,Tablet,5,"₹92,872",15%,false,35
+1252,24/09/2024,Meena, South,Monitor,4,"₹48,678",15%,No,42
+1253,2024-12-04,Sneha,North,Headphones,2,"₹7,196",12%,TRUE,28
+1254,22 Feb 2024,Meena,East,Tablet,3,"₹55,760",12%,TRUE,47
+1255,21/09/2024,Pooja,East,Phone,1,"₹22,792",15%,Y,43
+1256,"Apr 12, 2024",Arjun,South,Laptop,5,"₹2,61,781",10%,Yes,47
+1257,15 Feb 2024,Vikram,East,Phone,2,null,12%,N,37
+1258,2024-05-11,Ravi,South,Tablet,2,"₹35,174",15%,No,61
+1259,10 Feb 2024,Sneha,West,Headphones,4,"₹13,701",0%,N,55
+1260,"Jul 31, 2024",Asha,West,Headphones,2,"₹7,546",0%,N,31
+1261,14 Dec 2024,Ravi,West,Tablet,5,"₹86,942",0%,Yes,19
+1262,20/04/2024,Meena,South,Monitor,4,null,15%,false,45
+1263,2024-06-13,Pooja,NORTH,Tablet,2,"₹36,131",10%,false,61
+1264,21/07/2024,Karan,East,Monitor,4,"₹49,738",15%,No,31
+1265,"Oct 01, 2024",Ravi,South,Tablet,4,"₹74,251",15%,Yes,39
+1266,28 Jul 2024,Karan,South,Monitor,3,"₹32,654",15%,TRUE,44
+1267,14/04/2024,Arjun, North,Laptop,2,"₹1,08,541",12%,TRUE,54
+1268,23 Apr 2024,Karan,South ,Tablet,2,"₹36,248",0%,Yes,24
+1269,03/12/2024,Vikram,West,Tablet,6,"₹1,16,766",5%,false,37
+1270,12 Jun 2024,Meena,East,Monitor,6,"₹67,017",5%,Y,21
+1271,24/11/2024,Pooja,North,Tablet,2,"₹37,114",12%,Yes,41
+1272,2024-09-26,Vikram,North,Laptop,3,"₹1,64,667",0%,false,36
+1273,"Oct 25, 2024",Vikram,West,Monitor,1,"₹11,283",5%,Yes,38
+1274,2024-02-21,Meena,South,Laptop,3,"₹1,54,914",12%,TRUE,40
+1275,"Feb 26, 2024",Vikram,WEST,Tablet,1,"₹18,805",12%,Yes,21
+1276,2024-02-19,Asha,West,Headphones,6,"₹21,825",5%,Yes,61
+1277,26/11/2024,Meena,North,Headphones,3,"₹9,762",15%,N,39
+1278,18/10/2024,Ravi,East,Monitor,1,"₹12,016",5%,yes,53
+1279,08 Jan 2024,Vikram,South,Laptop,1,"₹54,872",5%,N,20
+1280,22/09/2024,Ravi,NORTH,Laptop,3,"₹1,67,303",15%,false,22
+1281,2024-11-02,Sneha,South,Tablet,1,"₹16,348",12%,Yes,30
+1282,27/07/2024,Imran,South,Laptop,1,"₹58,174",10%,No,32
+1283,28/12/2024,Imran,WEST,Laptop,1,"₹58,207",15%,false,31
+1284,29 Jul 2024,Vikram,East,Laptop,6,"₹3,44,351",12%,Yes,38
+1285,25/03/2024,Karan,East,Headphones,4,"₹14,910",0%,false,35
+1286,2024-04-11,Sneha,West,Monitor,4,"₹48,591",0%,false,44
+1287,26/07/2024,Ravi,East,Laptop,2,"₹1,13,354",10%,yes,-4
+1288,31/08/2024,Divya,WEST,Headphones,4,"₹14,293",12%,Y,37
+1289,2024-04-05,Meena,South ,Headphones,4,"₹14,450",5%,No,40
+1290,"Apr 24, 2024",Asha,West,Tablet,5,"₹96,875",15%,N,29
+1291,01 Jan 2024,Meena,West,Phone,1,"₹23,958",0%,TRUE,51
+1292,09 May 2024,Arjun,East,Headphones,1,"₹3,509",12%,Yes,62
+1293,2024-07-05,Arjun,North,Laptop,1,"₹59,127",5%,Yes,48
+1294,"Mar 11, 2024",Asha,North,Laptop,3,"₹1,53,269",10%,Y,34
+1295,03/08/2024,Pooja,West,Monitor,4,"₹49,428",10%,N,55
+1296,2024-06-26,Meena,North ,Phone,2,"₹44,140",0%,false,43
+1297,19 May 2024,Divya,East,Tablet,4,"₹67,641",10%,false,43
+1298,"Feb 27, 2024",Sneha,West,Phone,5,"₹1,08,905",5%,N,53
+1299,"Feb 09, 2024",Vikram,West,Tablet,4,"₹70,023",10%,Yes,19
+1300,05 Jun 2024,Ravi,East,Tablet,5,"₹97,918",0%,false,62
+1301,2024-06-06,Imran,North,Phone,6,"₹1,23,457",10%,false,50
+1302,"Apr 05, 2024",Asha,West,Phone,5,"₹1,15,184",10%,Yes,45
+1303,20/10/2024,Pooja,South,Phone,5,"₹1,08,516",5%,false,61
+1304,04/03/2024,Vikram,West,Tablet,1,"₹18,874",12%,TRUE,36
+1305,05/11/2024,Imran,South,Monitor,3,"₹36,775",0%,Yes,52
+1306,"Apr 21, 2024",Arjun,South,Laptop,4,"₹2,25,686",15%,Yes,21
+1307,"Feb 26, 2024",Pooja,East,Headphones,2,"₹6,711",15%,Y,32
+1308,"Jan 16, 2024",Vikram,East,Phone,2,"₹39,849",0%,N,44
+1309,28/07/2024,Sneha,North,Phone,6,"₹1,41,706",10%,yes,49
+1310,20/08/2024,Divya,South,Monitor,4,"₹45,031",15%,false,230
+1311,13/04/2024,Sneha,East,Monitor,6,"₹76,867",15%,Y,23
+1312,2024-01-07,Sneha,South,Monitor,3,"₹36,415",0%,TRUE,30
+1313,16/01/2024,Ravi,South,Headphones,1,"₹3,390",0%,N,39
+1314,27 Sep 2024,Meena,South,Monitor,3,"₹36,057",5%,N,52
+1315,"Aug 11, 2024",Ravi,South,Phone,2,N/A,12%,yes,32
+1316,14/06/2024,Ravi,West,Tablet,5,"₹91,072",5%,N,41
+1317,29/10/2024,Arjun,West,Phone,2,"₹43,472",12%,TRUE,60
+1318,20/12/2024,Karan,West,Headphones,5,"₹16,246",5%,TRUE,230
+1319,18 Feb 2024,Divya,North,Phone,1,"₹19,967",0%,yes,59
+1320,"Jan 22, 2024",Imran,North,Phone,4,"₹79,520",5%,yes,29
+1055,17/08/2024,Karan,South,Phone,1,"₹20,784",12%,Yes,21
+1262,20/04/2024,Meena,South,Monitor,4,null,15%,false,45
+1196,"Oct 09, 2024",Imran,South,Tablet,6,"₹1,10,987",15%,TRUE,46
+1002,03/05/2024,Asha,North,Laptop,5,"₹2,70,848",0%,Yes,44
+1037,03/01/2024,Vikram,South,Laptop,3,,5%,false,52
+1016,"Apr 09, 2024",Imran,south,Phone,4,N/A,10%,TRUE,31
+1285,25/03/2024,Karan,East,Headphones,4,"₹14,910",0%,false,35
+1044,"Aug 30, 2024",Divya,West,Laptop,3,"₹1,63,646",5%,No,24
+1258,2024-05-11,Ravi,South,Tablet,2,"₹35,174",15%,No,61
+1288,31/08/2024,Divya,WEST,Headphones,4,"₹14,293",12%,Y,37
+1318,20/12/2024,Karan,West,Headphones,5,"₹16,246",5%,TRUE,230
+1314,27 Sep 2024,Meena,South,Monitor,3,"₹36,057",5%,N,52
+Total,,,,,1162,"₹98,76,543",,,
+Source: internal ERP export

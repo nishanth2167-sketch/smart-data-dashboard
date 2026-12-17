@@ -1,15 +1,12 @@
 import { motion } from 'motion/react'
-import { PageHeader } from '../components/PageHeader'
+import { SectionHeader } from '../components/PageHeader'
 import { StaggerGroup, StaggerItem } from '../components/Reveal'
 import type { DashboardModel } from '../analysis'
 
 export function CategoryBreakdownPage({ model }: { model: DashboardModel }) {
   return (
     <>
-      <PageHeader
-        title="Category breakdown"
-        subtitle="How often each value appears (top 5 per column)."
-      />
+      <SectionHeader title="Categories" subtitle="How often each value appears (top 5 per column)." />
 
       <StaggerGroup className="numeric-grid">
         {model.categoryProfiles.map((profile) => (

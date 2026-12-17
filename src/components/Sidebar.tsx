@@ -1,40 +1,28 @@
 import { motion } from 'motion/react'
+import { Icon } from './Icon'
 import type { PageId, PageInfo } from '../navigation'
 
 type SidebarProps = {
   pages: PageInfo[]
   activePage: PageId
   availability: Record<PageId, boolean>
-  hasData: boolean
-  collapsed: boolean
-  onToggleCollapse: () => void
   onNavigate: (page: PageId) => void
 }
 
-export function Sidebar({
-  pages,
-  activePage,
-  availability,
-  hasData,
-  collapsed,
-  onToggleCollapse,
-  onNavigate,
-}: SidebarProps) {
+// The brand and the pages.
+export function Sidebar({ pages, activePage, availability, onNavigate }: SidebarProps) {
   return (
     <aside className="sidebar" aria-label="Dashboard navigation">
-      <div className="sidebar-heading">
-        <span className="sidebar-eyebrow">WORKSPACE</span>
-        <button
-          className="sidebar-collapse"
-          type="button"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          onClick={onToggleCollapse}
-        >
-          {collapsed ? '»' : '«'}
-        </button>
-      </div>
-
+      <p className="brand">
+        {/* Same drawing as public/favicon.svg: change both together */}
+        <svg className="brand-mark" width="28" height="28" viewBox="0 0 28 28" role="img" aria-label="DataFlow">
+          <rect width="28" height="28" rx="8" fill="#3b5bdb" />
+          <path d="M5.5 5.5v17h18" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M8 19l3.5-6 3 2.5 3-6 2.5 2L22 7.5" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="22" cy="7.5" r="2.25" fill="#ffa552" />
+        </svg>
+        <span>Data<span className="brand-flow">flow</span></span>
+      </p>
       <nav className="sidebar-nav">
         {pages.map((page) => {
           const isActive = activePage === page.id
@@ -47,47 +35,23 @@ export function Sidebar({
               className={`nav-link${isActive ? ' active' : ''}`}
               onClick={() => onNavigate(page.id)}
               disabled={!isAvailable}
-              title={
-                !isAvailable
-                  ? hasData
-                    ? 'Not available for this dataset'
-                    : 'Upload a dataset to unlock this page'
-                  : collapsed
-                    ? page.label
-                    : undefined
-              }
+              title={isAvailable ? undefined : 'Upload a dataset to unlock this page'}
               aria-current={isActive ? 'page' : undefined}
             >
-              {/* These two shapes glide from tab to tab (shared layoutId) */}
+              {/* This highlight glides from item to item (shared layoutId) */}
               {isActive && (
                 <motion.span
                   layoutId="nav-active-bg"
                   className="nav-active-bg"
-                  transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
                 />
               )}
-
-              <span className="nav-icon" aria-hidden="true">{page.icon}</span>
+              <span className="nav-icon" aria-hidden="true"><Icon name={page.icon} /></span>
               <span className="nav-label">{page.label}</span>
-
-              {isActive && (
-                <motion.span
-                  layoutId="nav-indicator"
-                  className="nav-indicator"
-                  transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                />
-              )}
             </button>
           )
         })}
       </nav>
-
-      <div className="sidebar-footer">
-        <span className="sidebar-status-dot" />
-        <span className="nav-label">
-          {hasData ? 'Dataset loaded' : 'Ready for a dataset'}
-        </span>
-      </div>
     </aside>
   )
 }

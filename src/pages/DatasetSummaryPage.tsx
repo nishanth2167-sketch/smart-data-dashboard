@@ -1,6 +1,6 @@
 import { AnimatedNumber } from '../components/AnimatedNumber'
 import { CompletenessRing } from '../components/CompletenessRing'
-import { PageHeader } from '../components/PageHeader'
+import { SectionHeader } from '../components/PageHeader'
 import { StaggerGroup, StaggerItem } from '../components/Reveal'
 import type { DashboardModel } from '../analysis'
 
@@ -9,10 +9,7 @@ export function DatasetSummaryPage({ model }: { model: DashboardModel }) {
 
   return (
     <>
-      <PageHeader
-        title="Dataset summary"
-        subtitle="A quick health check of your uploaded data."
-      />
+      <SectionHeader title="Summary" subtitle="A quick health check of your uploaded data." />
 
       <StaggerGroup className="summary-grid summary-grid-3">
         <StaggerItem className="stat-card accent-blue">

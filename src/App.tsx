@@ -1,22 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import Papa from 'papaparse'
-import * as XLSX from 'xlsx'
 import './App.css'
-import { EmptyState } from './components/EmptyState'
 import { Sidebar } from './components/Sidebar'
+import { PeriodPicker } from './components/TopFilters'
+import { DropOverlay, UploadButton, WelcomeScreen } from './components/Upload'
 import { analyseDataset, type DashboardModel } from './analysis'
+import { cleanTable, type CleanedDataset } from './data/cleaning'
+import { ALL_TIME, periodRange, setFyStartMonth, type Period } from './data/periods'
+import { planDashboard, type Search } from './data/planner'
+import { readFile } from './data/reader'
 import { PAGES, type PageId } from './navigation'
-import { CategoryBreakdownPage } from './pages/CategoryBreakdownPage'
-import { ColumnAnalysisPage } from './pages/ColumnAnalysisPage'
-import { DataQualityPage } from './pages/DataQualityPage'
-import { DatasetPreviewPage } from './pages/DatasetPreviewPage'
-import { DatasetSummaryPage } from './pages/DatasetSummaryPage'
-import { NumericStatisticsPage } from './pages/NumericStatisticsPage'
-import { OverviewPage } from './pages/OverviewPage'
-import { UploadPage } from './pages/UploadPage'
-import { VisualizationsPage } from './pages/VisualizationsPage'
-import type { DataRow } from './profiling'
+import { DashboardPage } from './pages/DashboardPage'
+import { DataPage } from './pages/DataPage'
 
 // A smooth "ease-out" curve used when a new page appears
 const pageEase = [0.22, 1, 0.36, 1] as const
@@ -34,34 +29,57 @@ function App() {
   // ---- The uploaded dataset lives HERE, above the pages, so it is never
   // ---- reset when you switch pages.
   const [fileName, setFileName] = useState('')
-  const [data, setData] = useState<DataRow[]>([])
+  const [dataset, setDataset] = useState<CleanedDataset | null>(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [uploadCount, setUploadCount] = useState(0) // makes pages start fresh for a new file
+  const busy = useRef(false)
 
   // ---- Navigation state
-  const [activePage, setActivePage] = useState<PageId>('overview')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [activePage, setActivePage] = useState<PageId>('dashboard')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   // Column detection + profiling. Only re-runs when the data changes
   // (not every time you click a tab), so big files stay smooth.
+  const data = useMemo(() => dataset?.rows ?? [], [dataset])
   const analysis = useMemo(() => analyseDataset(data), [data])
+  // Which charts to draw: worked out once per file.
+  const plan = useMemo(() => (dataset ? planDashboard(dataset) : null), [dataset])
+  // Top-bar filters. They are reset when a new file arrives (see processFile).
+  const [period, setPeriod] = useState<Period>(ALL_TIME)
+  const [search, setSearch] = useState<Search>({ text: '' })
+  // The financial year's first month, kept for this browser tab only.
+  const [fyStart, setFyStart] = useState(() => {
+    const saved = Number(sessionStorage.getItem('fyStart')) || 4
+    setFyStartMonth(saved)
+    return saved
+  })
+  const changeFyStart = (month: number) => {
+    setFyStartMonth(month)
+    sessionStorage.setItem('fyStart', String(month))
+    setFyStart(month)
+  }
+  // First and last day in the data: the anchor for presets and the limits of the custom dates.
+  const bounds = useMemo(() => {
+    let min = '', max = ''
+    if (dataset && plan?.timeline) {
+      for (const row of dataset.rows) {
+        const v = row[plan.timeline]
+        if (typeof v !== 'string') continue
+        const d = v.slice(0, 10)
+        if (!min || d < min) min = d
+        if (!max || d > max) max = d
+      }
+    }
+    return { min, max }
+  }, [dataset, plan])
+  const range = periodRange(period, bounds.max)
   const model: DashboardModel = { data, fileName, ...analysis }
 
   const hasData = data.length > 0
 
-  // Which pages can be opened right now
-  const availability: Record<PageId, boolean> = {
-    overview: true,
-    upload: true,
-    'column-analysis': hasData,
-    'dataset-summary': hasData,
-    'numeric-statistics': analysis.numericProfiles.length > 0,
-    'data-quality': hasData,
-    'category-breakdown': analysis.categoryProfiles.length > 0,
-    visualizations: hasData,
-    'dataset-preview': hasData,
-  }
+  // Pages are locked until a file is loaded
+  const availability: Record<PageId, boolean> = { dashboard: hasData, data: hasData }
 
   const navigateTo = (page: PageId) => {
     setMobileNavOpen(false)
@@ -69,171 +87,88 @@ function App() {
     scrollToTop()
   }
 
-  // STEP 4: Read a CSV / Excel file
-  const processFile = async (file: File) => {
-    setFileName(file.name)
-    setData([])
+  // The one way in for a file, from the button or a drop: read it (CSV, TSV, TXT or Excel),
+  // then clean it (find the header, drop junk rows, fix numbers and dates).
+  // If it fails, the dataset already on screen is kept.
+  const processFile = useCallback(async (file: File) => {
+    if (busy.current) return // one file at a time
+    busy.current = true
     setError('')
     setIsLoading(true)
-
     try {
-      const lowerName = file.name.toLowerCase()
-
-      if (lowerName.endsWith('.csv')) {
-        Papa.parse<DataRow>(file, {
-          header: true,
-          skipEmptyLines: true,
-          dynamicTyping: true,
-
-          complete: (results) => {
-            if (results.errors.length > 0) {
-              setError('Some rows could not be read correctly.')
-            }
-
-            setData(results.data)
-            setIsLoading(false)
-          },
-
-          error: (err) => {
-            setError(err.message)
-            setIsLoading(false)
-          },
-        })
-      } else if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
-        const buffer = await file.arrayBuffer()
-        const workbook = XLSX.read(buffer)
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]]
-
-        if (!firstSheet) {
-          setError('The Excel file does not contain a worksheet.')
-          setIsLoading(false)
-          return
-        }
-
-        const rows = XLSX.utils.sheet_to_json<DataRow>(firstSheet, {
-          defval: '',
-        })
-
-        setData(rows)
-        setIsLoading(false)
-      } else {
-        setError('Please upload a CSV or Excel file.')
-        setIsLoading(false)
-      }
-    } catch {
-      setError('Unable to read this file. Please try another file.')
+      const table = await readFile(file)
+      await new Promise((resolve) => setTimeout(resolve, 30)) // let the spinner appear first
+      setDataset(cleanTable(table, file.name))
+      setFileName(file.name)
+      setUploadCount((n) => n + 1)
+      setPeriod(ALL_TIME)
+      setSearch({ text: '' })
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Please try another file.'
+      setError(`Could not load ${file.name}. ${reason}`)
+    } finally {
+      busy.current = false
       setIsLoading(false)
     }
-  }
-
-  // Message shown if someone lands on a page that has nothing to show
-  const lockedMessage = (page: PageId): string => {
-    if (!hasData) return 'Upload a dataset to see this page.'
-    if (page === 'numeric-statistics') return 'This dataset has no numeric columns.'
-    if (page === 'category-breakdown') return 'This dataset has no category columns.'
-    return 'This page is not available for the current dataset.'
-  }
+  }, [])
 
   const renderPage = () => {
-    if (!availability[activePage]) {
-      const label = PAGES.find((page) => page.id === activePage)?.label ?? 'This page'
-
-      return (
-        <EmptyState
-          title={`${label} is not ready yet`}
-          message={lockedMessage(activePage)}
-          actionLabel="Go to Upload"
-          onAction={() => navigateTo('upload')}
-        />
-      )
-    }
-
-    switch (activePage) {
-      case 'overview':
-        return (
-          <OverviewPage
-            model={model}
-            isLoading={isLoading}
-            availability={availability}
-            onNavigate={navigateTo}
-          />
-        )
-      case 'upload':
-        return (
-          <UploadPage
-            fileName={fileName}
-            rowCount={data.length}
-            columnCount={analysis.columns.length}
-            isLoading={isLoading}
-            error={error}
-            onFile={(file) => void processFile(file)}
-            onNavigate={navigateTo}
-          />
-        )
-      case 'column-analysis':
-        return <ColumnAnalysisPage model={model} />
-      case 'dataset-summary':
-        return <DatasetSummaryPage model={model} />
-      case 'numeric-statistics':
-        return <NumericStatisticsPage model={model} />
-      case 'data-quality':
-        return <DataQualityPage model={model} />
-      case 'category-breakdown':
-        return <CategoryBreakdownPage model={model} />
-      case 'visualizations':
-        return <VisualizationsPage model={model} />
-      case 'dataset-preview':
-        return <DatasetPreviewPage model={model} />
-    }
+    if (!dataset || !plan) return null
+    return activePage === 'data'
+      ? <DataPage model={model} dataset={dataset} />
+      : <DashboardPage model={model} dataset={dataset} plan={plan} period={range} fyStart={fyStart} search={search} onSearch={setSearch} dates={bounds} onClearFilters={() => { setPeriod(ALL_TIME); setSearch({ text: '' }) }} />
   }
 
   return (
     // reducedMotion="user": people who turned on "reduce motion" in their
     // system settings get gentler animations automatically.
     <MotionConfig reducedMotion="user">
-      <div className="app">
-        <motion.header
-          className="topbar"
-          initial={{ opacity: 0, y: -16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-        >
-          <h2>Data<span>Flow</span></h2>
-          <p>Smart Data Dashboard</p>
-        </motion.header>
+      <div className={`app dashboard-layout${mobileNavOpen ? ' mobile-nav-open' : ''}`}>
+        {/* The sidebar sits outside the page area, so it never changes
+            when you switch pages. */}
+        <Sidebar pages={PAGES} activePage={activePage} availability={availability} onNavigate={navigateTo} />
 
-        <div
-          className={`dashboard-layout${sidebarCollapsed ? ' sidebar-collapsed' : ''}${mobileNavOpen ? ' mobile-nav-open' : ''}`}
-        >
-          <button
-            className="mobile-nav-toggle"
-            type="button"
-            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
-            aria-expanded={mobileNavOpen}
-            onClick={() => setMobileNavOpen((open) => !open)}
-          >
-            <span>{mobileNavOpen ? '×' : '☰'}</span>
-            <span>Menu</span>
-          </button>
-
-          {/* The sidebar sits outside the page area, so it never changes
-              when you switch pages. */}
-          <Sidebar
-            pages={PAGES}
-            activePage={activePage}
-            availability={availability}
-            hasData={hasData}
-            collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
-            onNavigate={navigateTo}
-          />
+        <div className="workspace">
+          <header className="topbar">
+            <button
+              className="mobile-nav-toggle"
+              type="button"
+              aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((open) => !open)}
+            >
+              <span>{mobileNavOpen ? '×' : '☰'}</span>
+            </button>
+            {hasData && (
+              <p className="breadcrumb">
+                <span>{PAGES.find((p) => p.id === activePage)?.label}</span>
+                <span aria-hidden="true">/</span>
+                <strong title={fileName}>{fileName}</strong>
+              </p>
+            )}
+            <div className="topbar-actions">
+              {hasData && activePage === 'dashboard' && bounds.min && bounds.max && (
+                <div className="top-filters">
+                  <PeriodPicker min={bounds.min} max={bounds.max} period={period} onPeriod={setPeriod} onFyStart={changeFyStart} />
+                </div>
+              )}
+              <UploadButton onFile={processFile} isLoading={isLoading} />
+            </div>
+          </header>
 
           <main className="dashboard">
+            {error && (
+              <div className="error-message upload-error" role="alert">
+                <span>{error}</span>
+                <button type="button" aria-label="Dismiss" onClick={() => setError('')}>×</button>
+              </div>
+            )}
+
             {/* mode="wait": the old page fades out first, then the new one
                 fades in and rises slightly. */}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={activePage}
+                key={`${activePage}-${uploadCount}`}
                 className="page"
                 initial={{ opacity: 0, y: 14 }}
                 animate={{
@@ -247,11 +182,13 @@ function App() {
                   transition: { duration: 0.18, ease: 'easeIn' },
                 }}
               >
-                {renderPage()}
+                {hasData ? renderPage() : <WelcomeScreen onFile={processFile} isLoading={isLoading} />}
               </motion.div>
             </AnimatePresence>
           </main>
         </div>
+
+        <DropOverlay onFile={processFile} />
       </div>
     </MotionConfig>
   )

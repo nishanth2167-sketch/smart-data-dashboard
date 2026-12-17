@@ -8,7 +8,7 @@ body,
 }
 
 :root {
-  font: 18px/145% system-ui, 'Segoe UI', Roboto, sans-serif;
+  font: 18px/145% Inter, system-ui, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -16,7 +16,7 @@ h1,
 h2,
 h3 {
   font-weight: 500;
-  color: #172033;
+  color: #101828;
 }
 
 h1 {

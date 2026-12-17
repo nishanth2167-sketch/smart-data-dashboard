@@ -1,75 +1,49 @@
-# React + TypeScript + Vite
+# DataFlow
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+DataFlow turns a spreadsheet into a dashboard in your browser.
+Drop in a CSV or Excel file and it cleans the data, works out what each column means, and picks the charts worth showing.
+Nothing is uploaded to a server: the file is read and charted on your own machine.
 
-Currently, two official plugins are available:
+![DataFlow dashboard](docs/screenshot.png)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+<!-- Screenshot placeholder: save a 1440px-wide capture of the Dashboard as docs/screenshot.png -->
 
-## React Compiler
+## Run it
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+You need [Node.js](https://nodejs.org) 20.19 or newer.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+npm install
+npm.cmd run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Then open http://localhost:5173 and upload a file. On macOS or Linux, use `npm run dev`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Other scripts:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Command | What it does |
+|---|---|
+| `npm test` | Runs the tests (Vitest) |
+| `npm run lint` | Checks the code with ESLint |
+| `npm run build` | Type-checks and builds the app into `dist/` |
+| `npm run preview` | Serves the built app |
 
-```
+## Tech stack
+
+- React 19 and TypeScript, built with Vite
+- Apache ECharts for the charts
+- Motion for page and menu animations
+- Papa Parse for CSV and SheetJS (`xlsx`) for Excel files
+- Vitest, Testing Library and jsdom for the tests
+
+## Demo files
+
+`demo-datasets/messy_sales.csv` is a sales export with the usual problems: title lines above the header, mixed date formats, currency symbols, blank and repeated header rows, and missing amounts. Upload it to see the cleaning and the charts at work.
+
+## How it works
+
+1. **Read** (`src/data/reader.ts`): reads CSV, TSV, TXT or Excel into a grid of cells.
+2. **Clean** (`src/data/cleaning.ts`): finds the header row, drops junk rows, and turns money, percentages and dates into real values.
+3. **Detect column types** (`src/data/semantic.ts`, `src/profiling.ts`): marks each column as a measure, a category, a date, a yes/no flag or an ID.
+4. **Pick charts** (`src/data/planner.ts`): tries each chart template with the columns it needs, scores the results, and keeps the best ones without repeats.
+5. **Draw** (`src/components/AutoCharts.tsx`, `src/components/chartOptions.ts`): renders the picked charts with ECharts and rebuilds them when you change the date range, search or filter chips.
